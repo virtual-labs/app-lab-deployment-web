@@ -1,0 +1,80 @@
+name: Deploy to Vercel
+
+# upgrade -> Vercel preview (staging), main -> Vercel production.
+# Runs only on pushes to these branches, never on pull requests from forks.
+on:
+  push:
+    branches: [upgrade, main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # Secrets come from a GitHub Environment: "staging" for upgrade,
+    # "production" for main. Give "production" a required reviewer.
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      IS_PRODUCTION: ${{ github.ref_name == 'main' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Apply database migrations
+        working-directory: backend
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          DATABASE_CA_CERT: ${{ secrets.DATABASE_CA_CERT }}
+        run: |
+          npm ci
+          npm run migrate
+
+      - name: Install the Vercel CLI
+        run: npm install --global vercel@69
+
+      - name: Pull Vercel project settings and environment variables
+        run: |
+          if [ "$IS_PRODUCTION" = "true" ]; then target=production; else target=preview; fi
+          vercel pull --yes --environment="$target" --token="$VERCEL_TOKEN"
+
+      - name: Build
+        run: |
+          if [ "$IS_PRODUCTION" = "true" ]; then
+            vercel build --prod --token="$VERCEL_TOKEN"
+          else
+            vercel build --token="$VERCEL_TOKEN"
+          fi
+
+      - name: Deploy
+        id: deploy
+        run: |
+          if [ "$IS_PRODUCTION" = "true" ]; then
+            url=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+          else
+            url=$(vercel deploy --prebuilt --token="$VERCEL_TOKEN")
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed to $url"
+
+      # Gives the staging deploy a fixed address, so the staging GitHub OAuth
+      # App can use one callback URL. Set STAGING_ALIAS as a variable of the
+      # "staging" environment, for example lab-deploy-staging.vercel.app.
+      - name: Point the staging address at this deploy
+        if: env.IS_PRODUCTION != 'true' && vars.STAGING_ALIAS != ''
+        run: vercel alias set "${{ steps.deploy.outputs.url }}" "${{ vars.STAGING_ALIAS }}" --token="$VERCEL_TOKEN"
+
+      - name: Check the production deploy answers
+        if: env.IS_PRODUCTION == 'true'
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 5 "${{ steps.deploy.outputs.url }}/healthz"

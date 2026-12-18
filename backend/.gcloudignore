@@ -1,3 +1,5 @@
 /node_modules/
 *~
 .gcloudignore
+test/
+.env.example

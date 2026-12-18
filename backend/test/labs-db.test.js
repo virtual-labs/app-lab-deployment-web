@@ -1,0 +1,164 @@
+// Runs against a real PostgreSQL when TEST_DATABASE_URL is set (CI sets it);
+// skipped otherwise.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+const url = process.env.TEST_DATABASE_URL;
+const skip = url ? false : "TEST_DATABASE_URL not set";
+
+let pool;
+let controllers;
+
+const fakeRes = () => {
+  const res = { statusCode: null, body: null };
+  res.status = (code) => {
+    res.statusCode = code;
+    return res;
+  };
+  res.json = (body) => {
+    res.body = body;
+    return res;
+  };
+  return res;
+};
+
+test.before(async () => {
+  if (skip) return;
+  process.env.DATABASE_URL = url;
+  process.env.DATABASE_SSL = process.env.DATABASE_SSL || "disable";
+  process.env.GITHUB_OWNER = "virtual-labs";
+  const { getPool } = require("../db/pool");
+  const { migrate } = require("../db/migrate");
+  pool = getPool();
+  await pool.query("drop table if exists labs, schema_migrations");
+  await migrate(pool, { log: () => {} });
+  controllers = require("../controllers/lab");
+});
+
+test.after(async () => {
+  if (skip) return;
+  const { closePool } = require("../db/pool");
+  await closePool();
+});
+
+test("migrations are recorded and safe to run twice", { skip }, async () => {
+  const { migrate } = require("../db/migrate");
+  const applied = await migrate(pool, { log: () => {} });
+  assert.deepEqual(applied, []);
+  const { rows } = await pool.query("select relrowsecurity from pg_class where relname = 'labs'");
+  assert.equal(rows[0].relrowsecurity, true);
+});
+
+test("add lab creates, then updates the same repo", { skip }, async () => {
+  const body = {
+    university: "IIT Delhi",
+    labName: "Data Structures",
+    labLink: "https://ds-iitd.vlabs.ac.in",
+    discipline: "Computer Science",
+    labURL: "https://github.com/virtual-labs/ds-iitd/",
+    descriptorURL: "https://github.com/virtual-labs/ds-iitd/blob/main/lab-descriptor.json",
+  };
+  let res = fakeRes();
+  await controllers.addLab({ body }, res);
+  assert.equal(res.body.message, "Lab added successfully");
+
+  res = fakeRes();
+  await controllers.addLab({ body: { ...body, labName: "Data Structures I" } }, res);
+  assert.equal(res.body.message, "Lab updated successfully");
+
+  const { rows } = await pool.query("select * from labs where repo_name = 'ds-iitd'");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].lab_name, "Data Structures I");
+  assert.equal(rows[0].repo_url, "https://github.com/virtual-labs/ds-iitd");
+});
+
+test("search matches name, institute, discipline or repo, case-insensitively", { skip }, async () => {
+  for (const term of ["structures", "iit delhi", "COMPUTER", "ds-iitd"]) {
+    const res = fakeRes();
+    await controllers.getLabs({ query: { search: term } }, res);
+    assert.equal(res.body.len, 1, term);
+    assert.equal(res.body.labs[0].repoName, "ds-iitd");
+    assert.equal(res.body.labs[0].university, "IIT Delhi");
+  }
+  const res = fakeRes();
+  await controllers.getLabs({ query: { search: "100%_" } }, res);
+  assert.equal(res.body.len, 0);
+});
+
+test("recording a hosting sets the live version and shows in Hosting Info", { skip }, async () => {
+  const res = fakeRes();
+  await controllers.addAnalytics(
+    {
+      githubUser: { login: "deployer1" },
+      body: {
+        university: "IIT Delhi",
+        repoLink: "https://github.com/virtual-labs/ds-iitd",
+        labName: "Data Structures I",
+        labLink: "https://ds-iitd.vlabs.ac.in",
+        repoName: "ds-iitd",
+        latestTag: "v1.0.4",
+        prevTag: "v1.0.3",
+        hostingURL: "https://github.com/virtual-labs/engineers-forum/issues/9",
+        hostingRequester: "Prof. A",
+        revert: false,
+        hostingRequestDate: "12/01/2026",
+        experimentCount: 10,
+        phase: "Phase-III",
+        remarks: "",
+      },
+    },
+    res
+  );
+  assert.equal(res.statusCode, 200);
+
+  const list = fakeRes();
+  await controllers.getDeployedLabList({}, list);
+  const [row] = list.body.deployedLabs;
+  assert.equal(row["Current Tag"].text, "v1.0.5");
+  assert.equal(row["Current Tag"].link, "https://github.com/virtual-labs/ds-iitd/releases/tag/v1.0.5");
+  assert.equal(row["Previous Tag"].text, "v1.0.4");
+  assert.equal(row["Lab Name"].link, "https://github.com/virtual-labs/ds-iitd");
+  assert.equal(row["Hosting request date"].text, "2026-12-01");
+  assert.match(row["Hosting Date"].text, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(row["No.of Experiment"].text, "10");
+  assert.equal(row["Hosted By"].text, "deployer1");
+  assert.equal(row.Status.text, "Approved");
+});
+
+test("a revert sets the previous tag live and marks it Reverted", { skip }, async () => {
+  await controllers.addAnalytics(
+    {
+      body: {
+        repoName: "ds-iitd",
+        labName: "Data Structures I",
+        latestTag: "v1.0.5",
+        prevTag: "v1.0.4",
+        revert: true,
+        experimentCount: "10",
+      },
+    },
+    fakeRes()
+  );
+  const { rows } = await pool.query("select live_tag, previous_tag, hosting_status, repo_url from labs where repo_name = 'ds-iitd'");
+  assert.equal(rows[0].live_tag, "v1.0.4");
+  assert.equal(rows[0].previous_tag, "v1.0.5");
+  assert.equal(rows[0].hosting_status, "Reverted");
+  assert.equal(rows[0].repo_url, "https://github.com/virtual-labs/ds-iitd");
+});
+
+test("the sheet import writes rows and is safe to rerun", { skip }, async () => {
+  const { writeImport } = require("../scripts/lib/sheet-import");
+  const rows = [
+    { repoName: "imp-lab", repoUrl: "https://github.com/virtual-labs/imp-lab", institute: "IIT B", labName: "Imported", sheetRowNumber: 2, liveTag: "v2.0.0", hostedOn: "2025-02-01", hostingStatus: "Approved", experimentCount: 5 },
+  ];
+  const client = await pool.connect();
+  try {
+    await writeImport(client, rows);
+    await writeImport(client, rows);
+  } finally {
+    client.release();
+  }
+  const { rows: found } = await pool.query("select * from labs where repo_name = 'imp-lab'");
+  assert.equal(found.length, 1);
+  assert.equal(found[0].hosted_on, "2025-02-01");
+});

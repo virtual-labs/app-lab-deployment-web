@@ -54,16 +54,32 @@ const tableStyle = {
   },
 };
 
-let BASE_URL = "http://localhost:5005";
+const PRODUCTION_API_URL = "https://lab-deployment-414310.as.r.appspot.com";
+const LOCAL_API_URL = "http://localhost:5005";
 
-console.log("NODE_ENV:", process.env.REACT_APP_FRONTEND_ENV);
+// REACT_APP_API_BASE_URL points a build at any backend. "/" means the API is
+// on the same domain as the site (the Vercel setup), so calls use relative
+// paths such as /api/lab.
+const configuredBase = process.env.REACT_APP_API_BASE_URL;
+const BASE_URL = (
+  configuredBase !== undefined && configuredBase !== ""
+    ? configuredBase
+    : process.env.REACT_APP_FRONTEND_ENV === "production"
+    ? PRODUCTION_API_URL
+    : LOCAL_API_URL
+).replace(/\/+$/, "");
 
-if (process.env.REACT_APP_FRONTEND_ENV === "production") {
-  console.log("Production mode");
-  BASE_URL = "https://lab-deployment-414310.as.r.appspot.com/";
+function getAccessToken() {
+  const token = localStorage.getItem("accessToken");
+  if (!token || token === "undefined" || token === "null") return null;
+  return token;
 }
 
-// const BASE_URL = "https://lab-deployment-414310.as.r.appspot.com/";
+// Headers for fetch() calls to the API; axios calls get them automatically.
+function authHeaders() {
+  const token = getAccessToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 const SEARCH_API = BASE_URL + "/api/lab";
 const AUTH_API = BASE_URL + "/auth/github/access_token";
@@ -167,6 +183,9 @@ function capitalizeFirstLetter(str) {
 }
 
 export {
+  BASE_URL,
+  getAccessToken,
+  authHeaders,
   DEFAULT_SECTION,
   DEFAULT_QUERY,
   SEARCH_API,

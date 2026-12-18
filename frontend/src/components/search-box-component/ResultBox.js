@@ -17,26 +17,20 @@ const ResultBox = ({ result, setPresent, present, inList }) => {
       setLoading(true);
       let response = await axios.get(
         SEARCH_API +
-          "/get_latest_tag?access_token=" +
-          localStorage.getItem("accessToken") +
-          "&repoName=" +
+          "/get_latest_tag?repoName=" +
           lab.repoName
       );
       const { latestTag, prevTag } = response.data;
       response = await axios.get(
         SEARCH_API +
-          "/get_deployed_labs?access_token=" +
-          localStorage.getItem("accessToken") +
-          "&repoName=" +
+          "/get_deployed_labs?repoName=" +
           lab.repoName
       );
       const { len, phase } = response.data;
 
       let response2 = await axios.get(
         SEARCH_API +
-          "/get_workflow_list?access_token=" +
-          localStorage.getItem("accessToken") +
-          "&repoName=" +
+          "/get_workflow_list?repoName=" +
           lab.repoName
       );
 

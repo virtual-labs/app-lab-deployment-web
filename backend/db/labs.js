@@ -1,0 +1,132 @@
+const { query } = require("./pool");
+
+// The date the app counts as "today" when it records a hosting.
+const APP_TIMEZONE = process.env.APP_TIMEZONE || "Asia/Kolkata";
+
+const escapeLike = (text) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+// Shape the search screen and deploy table already expect.
+const toSearchResult = (row) => ({
+  university: row.institute,
+  labName: row.lab_name,
+  labLink: row.lab_url || "",
+  discipline: row.discipline || "",
+  repoLink: row.repo_url,
+  repoName: row.repo_name,
+  descriptorLink: row.descriptor_url || "",
+  index: Number(row.id),
+});
+
+const searchLabs = async (term, db = { query }) => {
+  const pattern = `%${escapeLike(term)}%`;
+  const { rows } = await db.query(
+    `select * from labs
+      where lab_name ilike $1 or institute ilike $1
+         or discipline ilike $1 or repo_name ilike $1
+      order by sheet_row_number nulls last, id`,
+    [pattern]
+  );
+  return rows;
+};
+
+const findLabByRepo = async (repoName, db = { query }) => {
+  const { rows } = await db.query(
+    "select * from labs where lower(repo_name) = lower($1)",
+    [repoName]
+  );
+  return rows[0] || null;
+};
+
+// Adds a lab, or updates its details if the repo is already listed.
+const upsertLab = async (lab, db = { query }) => {
+  const { rows } = await db.query(
+    `insert into labs (repo_name, repo_url, institute, lab_name, lab_url,
+                       discipline, descriptor_url)
+     values ($1, $2, $3, $4, $5, $6, $7)
+     on conflict (repo_name) do update set
+       repo_url = excluded.repo_url,
+       institute = excluded.institute,
+       lab_name = excluded.lab_name,
+       lab_url = excluded.lab_url,
+       discipline = excluded.discipline,
+       descriptor_url = excluded.descriptor_url,
+       updated_at = now()
+     returning *, (xmax = 0) as inserted`,
+    [
+      lab.repoName,
+      lab.repoUrl,
+      lab.institute,
+      lab.labName,
+      lab.labUrl || null,
+      lab.discipline || null,
+      lab.descriptorUrl || null,
+    ]
+  );
+  return rows[0];
+};
+
+// Records a successful hosting (or a revert) as the lab's live version.
+const recordHosting = async (hosting, db = { query }) => {
+  const { rows } = await db.query(
+    `insert into labs (repo_name, repo_url, institute, lab_name, lab_url, phase,
+                       live_tag, previous_tag, hosted_on, hosted_by,
+                       hosting_request_url, hosting_requester,
+                       hosting_request_date, remarks, experiment_count,
+                       hosting_status)
+     values ($1, $2, $3, $4, $5, $6, $7, $8,
+             (now() at time zone $16)::date, $9, $10, $11, $12, $13, $14, $15)
+     on conflict (repo_name) do update set
+       repo_url = coalesce(excluded.repo_url, labs.repo_url),
+       lab_url = coalesce(excluded.lab_url, labs.lab_url),
+       phase = coalesce(excluded.phase, labs.phase),
+       live_tag = excluded.live_tag,
+       previous_tag = excluded.previous_tag,
+       hosted_on = excluded.hosted_on,
+       hosted_by = excluded.hosted_by,
+       hosting_request_url = excluded.hosting_request_url,
+       hosting_requester = excluded.hosting_requester,
+       hosting_request_date = excluded.hosting_request_date,
+       remarks = excluded.remarks,
+       experiment_count = excluded.experiment_count,
+       hosting_status = excluded.hosting_status,
+       updated_at = now()
+     returning *`,
+    [
+      hosting.repoName,
+      hosting.repoUrl,
+      hosting.institute || "",
+      hosting.labName || hosting.repoName,
+      hosting.labUrl || null,
+      hosting.phase || null,
+      hosting.liveTag,
+      hosting.previousTag || null,
+      hosting.hostedBy || null,
+      hosting.hostingRequestUrl || null,
+      hosting.hostingRequester || null,
+      hosting.hostingRequestDate || null,
+      hosting.remarks || null,
+      Number.isFinite(hosting.experimentCount) ? hosting.experimentCount : null,
+      hosting.status,
+      APP_TIMEZONE,
+    ]
+  );
+  return rows[0];
+};
+
+const listHostedLabs = async (db = { query }) => {
+  const { rows } = await db.query(
+    `select * from labs where hosted_on is not null
+      order by hosted_on, updated_at`
+  );
+  return rows;
+};
+
+module.exports = {
+  searchLabs,
+  findLabByRepo,
+  upsertLab,
+  recordHosting,
+  listHostedLabs,
+  toSearchResult,
+  escapeLike,
+};

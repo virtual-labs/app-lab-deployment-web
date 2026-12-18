@@ -2,3 +2,6 @@ backend/node_modules
 frontend/node_modules
 backend/.env
 backend/secrets/
+backend/import-report.json
+.vercel
+node_modules

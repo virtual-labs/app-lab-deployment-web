@@ -1,5 +1,9 @@
 import React from "react";
-import { DEFAULT_SECTION, SEARCH_API } from "../../utils/config_data";
+import {
+  DEFAULT_SECTION,
+  SEARCH_API,
+  authHeaders,
+} from "../../utils/config_data";
 
 const QueryBox = ({
   loader,
@@ -24,8 +28,7 @@ const QueryBox = ({
         headers: {
           Accept: "application/json",
           "Content-Type": "application/json",
-          "Access-Control-Allow-Origin": "*",
-          Connection: "keep-alive",
+          ...authHeaders(),
         },
       };
       setLoading(true);

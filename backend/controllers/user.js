@@ -1,8 +1,9 @@
 const { Octokit } = require("@octokit/rest");
 const { StatusCodes } = require("http-status-codes");
+const { BadRequestError } = require("../errors");
 
 const getUser = async (req, res) => {
-  const { access_token } = req.query;
+  const access_token = req.githubToken || req.query.access_token;
   {
     if (!access_token) {
       throw new BadRequestError(`access_token missing`);

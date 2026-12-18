@@ -18,9 +18,7 @@ function ExperimentTable({ labName }) {
       try {
         const response = await axios.get(
           SEARCH_API +
-            "/get_deployed_labs?access_token=" +
-            localStorage.getItem("accessToken") +
-            "&repoName=" +
+            "/get_deployed_labs?repoName=" +
             labName
         );
         console.log(response.data);

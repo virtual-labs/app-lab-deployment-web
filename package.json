@@ -1,0 +1,8 @@
+{
+  "name": "app-lab-deployment-web",
+  "private": true,
+  "description": "Vercel project root: frontend build plus the backend as one function",
+  "engines": {
+    "node": "24.x"
+  }
+}

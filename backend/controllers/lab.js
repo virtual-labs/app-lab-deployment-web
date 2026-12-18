@@ -1,157 +1,36 @@
 const { StatusCodes } = require("http-status-codes");
 const { BadRequestError, NotFoundError } = require("../errors");
-const { google } = require("googleapis");
-const {
-  SPREADSHEET_ID,
-  SPREADSHEET_RANGE,
-  SPREADSHEET_NAME,
-  SPREADSHEET_HOSTING_RANGE,
-} = require("../secrets/spreadsheet");
 const { Octokit } = require("@octokit/rest");
 const { Base64 } = require("js-base64");
 const axios = require("axios");
+const {
+  searchLabs,
+  upsertLab,
+  recordHosting,
+  listHostedLabs,
+  toSearchResult,
+} = require("../db/labs");
 
-const getDataFromSheet = async (spreadsheetId, range, req = null) => {
-  try {
-    const auth = new google.auth.GoogleAuth({
-      keyFile: "./secrets/service-account-secret.json",
-      scopes: "https://www.googleapis.com/auth/spreadsheets",
-    });
-    const authClientObject = await auth.getClient();
-    const googleSheetsInstance = google.sheets({
-      version: "v4",
-      auth: authClientObject,
-    });
-    const readData = await googleSheetsInstance.spreadsheets.get({
-      auth,
-      spreadsheetId,
-      ranges: range,
-      fields: "sheets(data(rowData(values(hyperlink,userEnteredValue))))",
-    });
-    if (req === "RAW") {
-      const rawData = await googleSheetsInstance.spreadsheets.values.get({
-        spreadsheetId: spreadsheetId,
-        range: range,
-        dateTimeRenderOption: "FORMATTED_STRING",
-      });
-      return { readData, rawData: rawData.data.values };
-    }
+const githubRepoUrl = (repoName) =>
+  `https://github.com/${process.env.GITHUB_OWNER}/${repoName}`;
 
-    return readData;
-  } catch (error) {
-    console.log(error);
-    throw new Error(error.message);
-  }
-};
+const repoNameFromUrl = (url) =>
+  (url || "")
+    .trim()
+    .replace(/\.git$/, "")
+    .replace(/\/+$/, "")
+    .split("/")
+    .pop();
 
-const appendIntoSheet = async (row, spreadsheetId, range) => {
-  try {
-    const auth = new google.auth.GoogleAuth({
-      keyFile: "./secrets/service-account-secret.json",
-      scopes: "https://www.googleapis.com/auth/spreadsheets",
-    });
-    const authClientObject = await auth.getClient();
-    const googleSheetsInstance = google.sheets({
-      version: "v4",
-      auth: authClientObject,
-    });
-    const resource = {
-      majorDimension: "ROWS",
-      values: row,
-    };
-    const result = await googleSheetsInstance.spreadsheets.values.append({
-      spreadsheetId,
-      range,
-      valueInputOption: "USER_ENTERED",
-      insertDataOption: "INSERT_ROWS",
-      resource: resource,
-    });
-    return result.data.updates.updatedCells;
-  } catch (error) {
-    console.log(error);
-    throw new Error(error.message);
-  }
-};
-
-const getLinkAndName = (obj) => {
-  let link = "";
-  let name = "";
-  if (!obj.userEnteredValue) return { link, name };
-  if (obj.userEnteredValue.stringValue) {
-    name = obj.userEnteredValue.stringValue.trim();
-  }
-  if (obj.userEnteredValue.formulaValue) {
-    name = obj.userEnteredValue.formulaValue.trim();
-    name = name.split('"');
-    name = name[name.length - 2];
-  }
-  if (obj.userEnteredValue.numberValue) {
-    return {
-      link,
-      number: obj.userEnteredValue.numberValue,
-    };
-  }
-  if (obj.hyperlink) {
-    link = obj.hyperlink;
-  }
-  return { link, name };
-};
-
-const getLabList = async () => {
-  try {
-    const spreadsheetId = SPREADSHEET_ID;
-    const range = SPREADSHEET_RANGE;
-    const readData = await getDataFromSheet(spreadsheetId, range);
-    let rows = readData.data.sheets[0].data[0].rowData;
-    rows = rows.map((row, i) => {
-      return { ...row, index: i };
-    });
-    let labs = rows.filter(
-      (row) => row.hasOwnProperty("values") && row.values.length === 6
-    );
-    let instituteName = "";
-
-    let labList = [];
-
-    for (let lab of labs) {
-      let values = lab.values;
-      if (!values[2]) continue;
-      let university = "";
-
-      if (values[1].userEnteredValue)
-        university = values[1].userEnteredValue.stringValue.trim();
-
-      if (university === "College Name") continue;
-
-      if (university === "") {
-        university = instituteName;
-      } else {
-        instituteName = university;
-      }
-      if (university) {
-        let { link: labLink, name: labName } = getLinkAndName(values[2]);
-        let discipline = values[3].userEnteredValue.stringValue.trim();
-        let { link: repoLink } = getLinkAndName(values[4]);
-        let repoName = repoLink.split("/").pop();
-        let { link: descriptorLink } = getLinkAndName(values[5]);
-
-        labList.push({
-          university,
-          labName,
-          labLink,
-          discipline,
-          repoLink,
-          repoName,
-          descriptorLink,
-          index: lab.index,
-        });
-      }
-    }
-    return labList;
-  } catch (error) {
-    console.log(error);
-    throw new Error(error.message);
-  }
+// "MM/DD/YYYY" from the hosting form, or "YYYY-MM-DD", to "YYYY-MM-DD".
+const toIsoDate = (text) => {
+  if (!text) return null;
+  const value = String(text).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const match = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!match) return null;
+  const [, month, day, year] = match;
+  return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
 };
 
 const getLabs = async (req, res) => {
@@ -161,23 +40,10 @@ const getLabs = async (req, res) => {
     return res.status(StatusCodes.OK).json({ labs: [], len: 0 });
   }
 
-  console.log("search request for: ", search);
-  search = search.toLowerCase().trim();
+  search = search.trim();
+  const labs = (await searchLabs(search)).map(toSearchResult);
 
-  const labList = await getLabList();
-
-  let filteredLabs = labList.filter((lab) => {
-    return (
-      lab.labName.toLowerCase().includes(search) ||
-      lab.university.toLowerCase().includes(search) ||
-      lab.discipline.toLowerCase().includes(search) ||
-      lab.repoName.toLowerCase().includes(search)
-    );
-  });
-
-  return res
-    .status(StatusCodes.OK)
-    .json({ labs: filteredLabs, len: filteredLabs.length });
+  return res.status(StatusCodes.OK).json({ labs, len: labs.length });
 };
 
 const getDescriptor = async (
@@ -296,53 +162,6 @@ const commitDescriptor = async (req, res) => {
   return res.status(StatusCodes.OK).json({ message: "success" });
 };
 
-const updateRow = async (
-  spreadsheetId,
-  sheetName,
-  repoName,
-  university,
-  labName,
-  labLink,
-  discipline,
-  labURL,
-  descriptorURL,
-  rowIndex
-) => {
-  const sheetsAuth = new google.auth.GoogleAuth({
-    keyFile: "./secrets/service-account-secret.json",
-    scopes: "https://www.googleapis.com/auth/spreadsheets",
-  });
-
-  const authClient = await sheetsAuth.getClient();
-
-  try {
-    const rows = [
-      [
-        rowIndex,
-        university,
-        `=HYPERLINK("${labLink}", "${labName}")`,
-        discipline,
-        `=HYPERLINK("${labURL}", "Repo Link")`,
-        `=HYPERLINK("${descriptorURL}", "Lab Descriptor Link")`,
-      ],
-    ];
-
-    await google.sheets("v4").spreadsheets.values.update({
-      auth: authClient,
-      spreadsheetId,
-      range: `${sheetName}!A${rowIndex}:Z${rowIndex}`,
-      valueInputOption: "USER_ENTERED",
-      resource: {
-        majorDimension: "ROWS",
-        values: rows,
-      },
-    });
-  } catch (error) {
-    console.error("Error updating row:", error);
-    throw error;
-  }
-};
-
 const addLab = async (req, res) => {
   const { university, labName, labLink, discipline, labURL, descriptorURL } =
     req.body;
@@ -369,40 +188,25 @@ const addLab = async (req, res) => {
       throw new BadRequestError(`descriptor url missing`);
     }
   }
-  const labList = await getLabList();
-  const f = labList.filter((lab, i) => {
-    return lab.repoLink === labURL;
-  });
-  if (f.length !== 0) {
-    await updateRow(
-      SPREADSHEET_ID,
-      SPREADSHEET_NAME,
-      f[0].repoName,
-      university,
-      labName,
-      labLink,
-      discipline,
-      labURL,
-      descriptorURL,
-      f[0].index + 1
-    );
-    return res
-      .status(StatusCodes.OK)
-      .json({ message: "Lab updated successfully" });
+
+  const repoName = repoNameFromUrl(labURL);
+  if (!repoName) {
+    throw new BadRequestError(`lab url is not a repository link`);
   }
 
-  const rows = [
-    [
-      labList.length + 1,
-      university,
-      `=HYPERLINK("${labLink}", "${labName}")`,
-      discipline,
-      `=HYPERLINK("${labURL}", "Repo Link")`,
-      `=HYPERLINK("${descriptorURL}", "Lab Descriptor Link")`,
-    ],
-  ];
-  await appendIntoSheet(rows, SPREADSHEET_ID, SPREADSHEET_RANGE);
-  return res.status(StatusCodes.OK).json({ message: "Lab added successfully" });
+  const lab = await upsertLab({
+    repoName,
+    repoUrl: labURL.trim().replace(/\/+$/, ""),
+    institute: university,
+    labName,
+    labUrl: labLink,
+    discipline,
+    descriptorUrl: descriptorURL,
+  });
+
+  return res.status(StatusCodes.OK).json({
+    message: lab.inserted ? "Lab added successfully" : "Lab updated successfully",
+  });
 };
 
 async function getLatestWorkflowRunId(repoOwner, repoName, workflowId, token) {
@@ -435,7 +239,9 @@ const deployLab = async (req, res) => {
   );
 
   const token = access_token;
-  console.log(repoOwner, repoName, workflowName, branch, token);
+  console.log(
+    `Deploying ${repoOwner}/${repoName} with "${workflowName}" on ${branch}`
+  );
 
   const apiUrl = `https://api.github.com/repos/${repoOwner}/${repoName}/actions/workflows`;
   const headers = {
@@ -574,7 +380,7 @@ const createTag = async (req, res) => {
     if (err.status === 422) {
       return res.status(StatusCodes.OK).json({ message: "success" });
     }
-    console.log(err);
+    console.error("Error creating tag:", err.message);
     return res.status(StatusCodes.BAD_REQUEST).json({ message: err.message });
   }
 };
@@ -597,38 +403,32 @@ const addAnalytics = async (req, res) => {
     remarks,
   } = req.body;
 
-  const newTag = revert ? prevTag : `v${getNextTag(latestTag)}`;
-  const currentTagURL = `https://github.com/${process.env.GITHUB_OWNER}/${repoName}/releases/tag/${newTag}`;
-  const prevTagURL = `https://github.com/${process.env.GITHUB_OWNER}/${repoName}/releases/tag/${latestTag}`;
-  const prevTagHyperlink =
-    latestTag === "" ? `` : `=HYPERLINK("${prevTagURL}", "${latestTag}")`;
-  const currentTagHyperlink = `=HYPERLINK("${currentTagURL}", "${newTag}")`;
+  if (!repoName) {
+    throw new BadRequestError(`repository name missing`);
+  }
 
-  let currentDate = new Date();
-  let day = currentDate.getDate();
-  let month = currentDate.getMonth() + 1;
-  let year = currentDate.getFullYear();
-  let formattedDate = `${month}/${day}/${year}`;
+  const currentTag = latestTag || "";
+  const newTag = revert ? prevTag : `v${getNextTag(currentTag)}`;
+  const count = parseInt(experimentCount, 10);
 
-  const rows = [
-    [
-      "",
-      university,
-      `=HYPERLINK("${repoLink}", "${labName}")`,
-      phase,
-      `=HYPERLINK("${labLink}", "Hosted")`,
-      remarks,
-      experimentCount,
-      hostingRequestDate,
-      formattedDate,
-      currentTagHyperlink,
-      prevTagHyperlink,
-      `=HYPERLINK("${hostingURL}", "Link")`,
-      hostingRequester,
-      revert ? "Reverted" : "Approved",
-    ],
-  ];
-  await appendIntoSheet(rows, SPREADSHEET_ID, SPREADSHEET_HOSTING_RANGE);
+  await recordHosting({
+    repoName,
+    repoUrl: repoLink || githubRepoUrl(repoName),
+    institute: university,
+    labName,
+    labUrl: labLink,
+    phase,
+    liveTag: newTag,
+    previousTag: currentTag || null,
+    hostedBy: req.githubUser ? req.githubUser.login : null,
+    hostingRequestUrl: hostingURL,
+    hostingRequester,
+    hostingRequestDate: toIsoDate(hostingRequestDate),
+    remarks,
+    experimentCount: Number.isFinite(count) ? count : null,
+    status: revert ? "Reverted" : "Approved",
+  });
+
   return res
     .status(StatusCodes.OK)
     .json({ message: "Analytics added successfully" });
@@ -654,47 +454,43 @@ const getLatestTag = async (req, res) => {
     .json({ latestTag: tag[0], prevTag: tag[1], repoName });
 };
 
+const tagCell = (repoName, tag) => ({
+  text: tag || "",
+  link: tag
+    ? `${githubRepoUrl(repoName)}/releases/tag/${encodeURIComponent(tag)}`
+    : undefined,
+});
+
+// Same columns the Hosting Info table showed from the sheet, one row per
+// hosted lab (its current live version).
 const getDeployedLabList = async (req, res) => {
-  let { readData: data, rawData } = await getDataFromSheet(
-    SPREADSHEET_ID,
-    SPREADSHEET_HOSTING_RANGE,
-    "RAW"
-  );
+  const labs = await listHostedLabs();
 
-  let rows = data.data.sheets[0].data[0].rowData;
-
-  let newRows = [];
-
-  for (let j = 0; j < rows.length; j++) {
-    let values = rows[j].values;
-    if (!values) continue;
-    let r = [];
-    for (let i = 0; i < values.length; i++)
-      r.push({ ...getLinkAndName(values[i]), raw: rawData[j][i] });
-    newRows.push(r);
-  }
-
-  const columns = newRows[0]
-    .map((_, i) => ({ key: i, name: newRows[0][i].raw }))
-    .filter((col) => col.name !== "");
-
-  newRows = newRows.slice(2);
-
-  let deployedLabs = [];
-  let index = 0;
-  for (let row of newRows) {
-    let lab = { id: index };
-    index++;
-    for (let col of columns) {
-      if (row[col.key])
-        lab[col.name] = {
-          text: row[col.key].raw,
-          link: row[col.key].link || undefined,
-        };
-      else lab[col.name] = { text: "" };
-    }
-    deployedLabs.push(lab);
-  }
+  const deployedLabs = labs.map((lab, index) => ({
+    id: index,
+    Institute: { text: lab.institute || "" },
+    "Lab Name": { text: lab.lab_name, link: lab.repo_url || undefined },
+    Phase: { text: lab.phase || "" },
+    "Hosted URL": {
+      text: lab.lab_url ? "Hosted" : "",
+      link: lab.lab_url || undefined,
+    },
+    Remarks: { text: lab.remarks || "" },
+    "No.of Experiment": {
+      text: lab.experiment_count === null ? "" : String(lab.experiment_count),
+    },
+    "Hosting request date": { text: lab.hosting_request_date || "" },
+    "Hosting Date": { text: lab.hosted_on || "" },
+    "Current Tag": tagCell(lab.repo_name, lab.live_tag),
+    "Previous Tag": tagCell(lab.repo_name, lab.previous_tag),
+    "Link to Hosting Request": {
+      text: lab.hosting_request_url ? "Link" : "",
+      link: lab.hosting_request_url || undefined,
+    },
+    "Hosting Requester": { text: lab.hosting_requester || "" },
+    "Hosted By": { text: lab.hosted_by || "" },
+    Status: { text: lab.hosting_status || "" },
+  }));
 
   return res.status(StatusCodes.OK).json({ deployedLabs });
 };
@@ -739,7 +535,7 @@ const revertTag = async (req, res) => {
     );
     res.status(StatusCodes.OK).json({ message: "success" });
   } catch (error) {
-    console.error("Error reverting repository:", error);
+    console.error("Error reverting repository:", error.message);
     return res.status(500).json({ message: error.message });
   }
 };

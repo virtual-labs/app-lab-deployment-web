@@ -4,7 +4,12 @@ import "./css/App.css";
 import { DEFAULT_SECTION } from "./utils/config_data";
 import { NavBar, SearchBox, ResultViewBox } from "./components";
 import { useEffect } from "react";
-import { SEARCH_API, DescriptorTemplateProvider } from "./utils/config_data";
+import {
+  SEARCH_API,
+  DescriptorTemplateProvider,
+  authHeaders,
+  LOGIN_API,
+} from "./utils/config_data";
 import { LabListProvider } from "./utils/useLabList";
 import { SearchListProvider } from "./utils/useSearchList";
 import AddLab from "./components/AddLab";
@@ -32,17 +37,14 @@ function Main() {
     const url =
       SEARCH_API +
       "/get_descriptor?reponame=" +
-      present.repoName +
-      "&access_token=" +
-      localStorage.getItem("accessToken");
+      present.repoName;
     async function fetchData() {
       const config = {
         method: "GET",
         headers: {
           Accept: "application/json",
           "Content-Type": "application/json",
-          "Access-Control-Allow-Origin": "*",
-          Connection: "keep-alive",
+          ...authHeaders(),
         },
       };
       setLoading(true);
@@ -67,14 +69,19 @@ function Main() {
         headers: {
           Accept: "application/json",
           "Content-Type": "application/json",
-          "Access-Control-Allow-Origin": "*",
-          Connection: "keep-alive",
+          ...authHeaders(),
         },
       };
       let response = await fetch(
-        USER_API + `?access_token=${localStorage.getItem("accessToken")}`,
+        USER_API,
         config
       );
+      if (response.status === 401) {
+        // Sign-in missing or expired: sign in again.
+        localStorage.removeItem("accessToken");
+        window.location.href = LOGIN_API;
+        return;
+      }
       if (!response.ok) {
         response = await response.json();
         alert("Error fetching user info : " + response.msg);

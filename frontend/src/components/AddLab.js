@@ -1,6 +1,6 @@
 import React from "react";
 import { useState } from "react";
-import { SEARCH_API } from "../utils/config_data";
+import { SEARCH_API, authHeaders } from "../utils/config_data";
 import ReactLoading from "react-loading";
 import axios from "axios";
 
@@ -22,8 +22,6 @@ const AddLab = ({ setModal }) => {
       SEARCH_API +
       "/get_descriptor?reponame=" +
       repoName +
-      "&access_token=" +
-      localStorage.getItem("accessToken") +
       "&want_descriptor_url=1";
     async function fetchData() {
       const config = {
@@ -31,8 +29,7 @@ const AddLab = ({ setModal }) => {
         headers: {
           Accept: "application/json",
           "Content-Type": "application/json",
-          "Access-Control-Allow-Origin": "*",
-          Connection: "keep-alive",
+          ...authHeaders(),
         },
       };
       setLoading(true);

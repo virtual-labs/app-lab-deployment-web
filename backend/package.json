@@ -2,9 +2,12 @@
   "name": "backend",
   "version": "1.0.0",
   "description": "",
-  "main": "app.js",
+  "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test",
+    "migrate": "node scripts/migrate.js",
+    "import:sheets": "node scripts/import-from-sheets.js"
   },
   "author": "",
   "license": "ISC",
@@ -16,21 +19,22 @@
     "express": "^4.17.1",
     "express-async-errors": "^3.1.1",
     "express-rate-limit": "^5.3.0",
-    "googleapis": "^129.0.0",
     "http-status-codes": "^2.1.4",
     "js-base64": "^3.7.5",
     "mongoose": "^5.13.2",
     "passport": "^0.7.0",
     "passport-github2": "^0.1.12",
+    "pg": "^8.23.1",
     "rate-limiter": "^0.2.0",
     "socket.io": "^4.6.0",
     "xss-clean": "^0.1.1",
     "yamljs": "^0.3.0"
   },
   "devDependencies": {
+    "googleapis": "^129.0.0",
     "nodemon": "^2.0.22"
   },
   "engines": {
-    "node": "14.x"
+    "node": "24.x"
   }
 }
