@@ -2,17 +2,49 @@
 
 The app runs as one Vercel project on the Hobby plan: the React build is served
 as static files and the Express backend runs as a single function
-(`api/index.js` → `backend/app.js`). Data lives in Supabase PostgreSQL.
-Deploys run from GitHub Actions (`.github/workflows/deploy-vercel.yml`):
-`upgrade` → staging preview, `main` → production.
+(`api/index.js` → `backend/app.js`). Data lives in one Supabase project. There
+is one GitHub OAuth App, for production.
 
 | Piece | Where |
 | --- | --- |
 | Frontend | `frontend/` (Create React App), built by Vercel |
 | API | `backend/app.js`, served under `/api`, `/auth`, `/healthz` |
-| Database schema | `backend/db/migrations/*.sql`, applied by `npm run migrate` on every deploy |
+| Build | `scripts/vercel-build.sh`: production builds apply migrations, then build the frontend |
+| Database schema | `backend/db/migrations/*.sql` |
 | One-time import | `backend/scripts/import-from-sheets.js` |
 | Backups | `ops/backup/` (runs from a private repository) |
+
+## Deploying
+
+Only production builds run (`ignoreCommand` in `vercel.json` skips preview
+builds, because there is one database). Each production build applies any new
+database migrations before the site goes live.
+
+**Now: upload from a local folder.**
+
+```bash
+npx vercel login
+npx vercel link        # once: create or pick the project
+npx vercel --prod      # every release, from the branch you want live
+```
+
+**Later: connect the GitHub repo** (Vercel > Project > Settings > Git). Set the
+Production Branch to `upgrade` until switch-over, then to `main`. Pushes to
+that branch deploy by themselves; other branches are skipped.
+
+**Fallback:** if Vercel will not connect to the repo, run the
+"Deploy to Vercel (manual fallback)" GitHub Actions workflow.
+
+### Vercel environment variables (Production)
+
+| Name | Value |
+| --- | --- |
+| `GITHUB_OWNER` | `virtual-labs` |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | the production GitHub OAuth App; callback `https://<project>.vercel.app/callback` |
+| `ALLOWED_GITHUB_USERS` | GitHub usernames allowed in, comma-separated |
+| `DATABASE_URL` | Supabase transaction pooler (port 6543) |
+| `MIGRATION_DATABASE_URL` | Supabase session pooler (port 5432), used by migrations during the build |
+| `DATABASE_CA_CERT` | Supabase CA certificate on one line, `\n` between lines |
 
 ## Local development
 
@@ -22,7 +54,11 @@ npm ci && npm run migrate && npm start      # API on http://localhost:5005
 cd ../frontend && npm ci && npm start        # site on http://localhost:3000
 ```
 
-The local GitHub OAuth App's callback URL is `http://localhost:3000/callback`.
+The GitHub OAuth App's callback is the production address, so sign-in works
+only on Vercel. To sign in locally, create a second OAuth App with callback
+`http://localhost:3000/callback` and put its ID and secret in `backend/.env`.
+Locally, use a separate database (a local PostgreSQL), not the live Supabase
+project.
 
 ## Tests
 
@@ -49,5 +85,6 @@ times; run it one last time just before switching over.
 ## Vercel Hobby plan notes
 
 - Hobby is for personal, non-commercial use; this risk was accepted.
-- Only the Vercel account owner's token is used to deploy (`VERCEL_TOKEN`).
+- Only commits credited to the Vercel account owner deploy from a connected
+  repo; merge pull requests with a normal merge, not a squash.
 - Hobby cron jobs run once a day, so scheduled work uses GitHub Actions.

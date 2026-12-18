@@ -3,3 +3,4 @@ backend/.env
 backend/import-report.json
 docs/img
 **/node_modules
+frontend/build

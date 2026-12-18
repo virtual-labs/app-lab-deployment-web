@@ -17,4 +17,5 @@ Run it from a **private** repository, never from this public one.
    psql "$TARGET_DATABASE_URL" -f restore.sql
    ```
 
-Test a restore into the staging Supabase project once before relying on it.
+Test a restore once into a throwaway PostgreSQL database (for example a
+local one), never into the live Supabase project.
