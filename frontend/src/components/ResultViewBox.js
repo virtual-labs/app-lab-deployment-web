@@ -136,7 +136,7 @@ const ResultViewBox = ({ present, json, loading, setLoading }) => {
             }
           }}
         >
-          {isValid ? "Valid Descriptor" : "Invalid Decsriptor"}
+          {isValid ? "Valid Descriptor" : "Invalid Descriptor"}
         </button>
         <button
           onClick={handleClick}

@@ -1,0 +1,475 @@
+/* Look and feel shared with app-outreach-tracker-web: teal header with round
+   buttons, a current-page button with a menu, a profile circle, light grey
+   panels and tables. Loaded after App.css, so these rules win. */
+
+:root {
+  --vl-header: #28bfa4;
+  --vl-teal: #00ac8e;
+  --vl-teal-hover: #00a38a;
+  --vl-teal-dark: #037d69;
+  --vl-teal-darker: #036456;
+  --vl-teal-light: #e6f4f4;
+  --vl-text: #1f2937;
+  --vl-muted: #6b7280;
+  --vl-border: #e5e7eb;
+  --vl-panel: #f3f4f6;
+  --vl-panel-inner: #e5e7eb;
+  --vl-red: #dc2626;
+}
+
+/* ---------- Header ---------- */
+
+.navbar-no-shadow-container {
+  background-color: var(--vl-header);
+  padding: 8px 16px;
+}
+
+.navbar-wrapper {
+  height: 56px;
+}
+
+.navbar-wrapper .text-block {
+  font-size: 24px;
+  white-space: nowrap;
+}
+
+.nav-round-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: #fff;
+  background-color: var(--vl-teal);
+  transition: background-color 0.15s;
+}
+
+.nav-round-button:hover:not(:disabled) {
+  background-color: var(--vl-teal-hover);
+}
+
+.nav-round-button:active:not(:disabled) {
+  background-color: var(--vl-teal-darker);
+}
+
+.nav-round-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.nav-count-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  border: 2px solid var(--vl-header);
+  background-color: #fff;
+  color: var(--vl-teal-dark);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.nav-page-label {
+  display: inline-flex;
+  align-items: center;
+  height: 46px;
+  padding: 0 16px;
+  border-radius: 6px;
+  color: #fff;
+  background-color: var(--vl-teal-dark);
+  font-size: 20px;
+  white-space: nowrap;
+}
+
+.nav-page-label:hover {
+  background-color: var(--vl-teal-darker);
+}
+
+.nav-action-button {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 20px;
+  background-color: #fff;
+  color: var(--vl-teal-dark);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+.nav-action-button:hover:not(:disabled) {
+  background-color: var(--vl-teal-light);
+}
+
+.nav-action-button:disabled {
+  opacity: 0.8;
+  cursor: progress;
+}
+
+.nav-profile-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 3px solid var(--vl-teal-dark);
+  background-color: #fff;
+  color: var(--vl-teal-dark);
+  font-size: 22px;
+}
+
+.nav-profile-icon:hover {
+  border-color: #fff;
+}
+
+.nav-profile-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.nav-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 1000;
+  padding: 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.nav-page-dropdown {
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-menu-item {
+  padding: 8px 12px;
+  border-radius: 5px;
+  color: #fff;
+  background-color: var(--vl-teal);
+  text-align: left;
+  font-size: 15px;
+}
+
+.nav-menu-item:hover:not(:disabled),
+.nav-menu-item.selected {
+  background-color: #007f6f;
+}
+
+.nav-menu-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.nav-menu-note {
+  max-width: 200px;
+  padding-top: 4px;
+  color: var(--vl-muted);
+  font-size: 12px;
+}
+
+.nav-profile-dropdown {
+  width: 280px;
+}
+
+.nav-profile-card {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 5px;
+  background-color: var(--vl-panel-inner);
+}
+
+.nav-badge {
+  padding: 3px 7px;
+  border-radius: 5px;
+  background-color: #2e8f7f;
+  color: #fff;
+  font-size: 11px;
+}
+
+.nav-badge.dark {
+  background-color: var(--vl-teal-darker);
+}
+
+.nav-profile-name {
+  color: #374151;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+
+.nav-profile-email {
+  color: var(--vl-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.nav-logout-button {
+  padding: 6px 16px;
+  border-radius: 5px;
+  background-color: var(--vl-red);
+  color: #fff;
+  font-size: 16px;
+}
+
+.nav-logout-button:hover {
+  background-color: #b91c1c;
+}
+
+/* ---------- Lab Search page (layout unchanged, restyled) ---------- */
+
+.container-header {
+  align-items: center;
+  height: 56px;
+  padding: 0 16px;
+  background-color: #fff;
+  border-bottom: 1px solid var(--vl-border);
+}
+
+.container-header .section-type {
+  justify-content: flex-start;
+  color: var(--vl-text);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.form {
+  margin: 14px 14px 0;
+}
+
+.search-query {
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background-color: #fff;
+  color: var(--vl-text);
+}
+
+.search-query:focus {
+  outline: none;
+  border-color: var(--vl-teal);
+}
+
+.submit-button {
+  border-radius: 8px;
+  background-color: var(--vl-teal);
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.submit-button:hover {
+  background-color: var(--vl-teal-hover);
+}
+
+.submit-button:active {
+  background-color: var(--vl-teal-darker);
+}
+
+/* The Lab Search bar: input and button joined into one rounded bar. */
+.form .search-query {
+  height: 44px;
+  padding: 0 14px;
+  border-right: none;
+  border-radius: 8px 0 0 8px;
+  background-color: var(--vl-panel);
+}
+
+.form .search-query:focus {
+  background-color: #fff;
+}
+
+.form .submit-button {
+  height: 44px;
+  border-radius: 0 8px 8px 0;
+}
+
+/* Buttons in pop-up forms (hosting request, add lab) size to their text. */
+.host-req .submit-button,
+.add-lab-container .submit-button {
+  width: auto;
+  min-width: 140px;
+  height: 42px;
+  padding: 0 20px;
+  margin-top: 12px;
+  align-self: flex-start;
+  white-space: nowrap;
+}
+
+/* The descriptor's Save button is a standalone button, not half of a search bar. */
+.container-header .submit-button {
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 6px;
+}
+
+.result-count {
+  margin: 10px 16px 8px;
+  color: var(--vl-muted);
+  font-size: 14px;
+}
+
+.result-box,
+.result-box:hover,
+.result-box:active {
+  margin: 0 14px 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--vl-border);
+  border-radius: 10px;
+  background-color: #fff;
+  cursor: pointer;
+}
+
+.result-box:hover {
+  border-color: #9be0d3;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.result-box.selected,
+.result-box.selected:hover {
+  border: 2px solid var(--vl-teal);
+  background-color: var(--vl-teal-light);
+}
+
+.result-box .heading {
+  margin-bottom: 2px;
+  color: var(--vl-teal-dark);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.result-page-title {
+  color: var(--vl-teal);
+  font-size: 15px;
+}
+
+.result-page-url {
+  margin-bottom: 10px;
+  color: var(--vl-muted);
+  font-size: 12px;
+}
+
+.result-box .result-heading {
+  align-items: center;
+}
+
+.add-deploy-button {
+  align-items: center;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--vl-teal);
+  border-radius: 17px;
+  background-color: #fff;
+  color: var(--vl-teal-dark);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.add-deploy-button:hover {
+  background-color: var(--vl-teal);
+  color: #fff;
+}
+
+.add-deploy-button:active {
+  background-color: var(--vl-teal-darker);
+  color: #fff;
+}
+
+.result-box-tag-container {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.file-type,
+.file-type.uni {
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background-color: #4b5563;
+  font-size: 12px;
+}
+
+.file-type.uni {
+  background-color: #2e8f7f;
+}
+
+#valid-label {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 15px;
+  font-size: 14px;
+}
+
+.jsoneditor-menu {
+  background-color: var(--vl-teal) !important;
+  border-bottom-color: var(--vl-teal) !important;
+}
+
+/* ---------- Tables and panels ---------- */
+
+.table-link {
+  color: var(--vl-teal-hover);
+}
+
+.status {
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.panel {
+  border-radius: 8px;
+  background-color: var(--vl-panel);
+}
+
+.panel-inner {
+  border-radius: 6px;
+  background-color: var(--vl-panel-inner);
+}
+
+.panel-title {
+  margin: 4px 0 10px;
+  color: var(--vl-text);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.filter-input {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background-color: #fff;
+  color: #374151;
+  font-size: 14px;
+}
+
+.filter-input:focus {
+  outline: none;
+  border-color: var(--vl-teal);
+}
+
+.filter-input:disabled {
+  background-color: var(--vl-panel);
+  color: #9ca3af;
+}
+
+.link-button {
+  color: var(--vl-teal-dark);
+  font-size: 14px;
+  text-decoration: underline;
+}

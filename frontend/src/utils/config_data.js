@@ -168,12 +168,21 @@ function validateDate(dateString) {
   return null;
 }
 
+// Returns an error message, or null when the URL is fine. Uses the browser's
+// own URL parser: the old regular expression froze the page on links with a
+// "#" (such as a GitHub comment link) because of runaway backtracking.
 function validateURL(url) {
-  const urlRegex = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/;
-
-  if (!urlRegex.test(url)) {
-    return "Invalid URL. Please enter a valid URL.";
+  const text = (url || "").trim();
+  const invalid = "Invalid URL. Please enter a valid URL.";
+  if (!text || /\s/.test(text)) return invalid;
+  let parsed;
+  try {
+    parsed = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+  } catch (e) {
+    return invalid;
   }
+  if (!/^https?:$/.test(parsed.protocol)) return invalid;
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(parsed.hostname)) return invalid;
   return null;
 }
 

@@ -81,7 +81,7 @@ const QueryBox = ({
           </div>
         </form>
       </div>
-      <div className="flex m-2 mb-1">
+      <div className="result-count">
         {results?.length === 0
           ? "No results"
           : results?.length + (results?.length === 1 ? " result" : " results")}

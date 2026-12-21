@@ -1,6 +1,7 @@
 import { useState } from "react";
 import "./css/index.css";
 import "./css/App.css";
+import "./css/theme.css";
 import { DEFAULT_SECTION } from "./utils/config_data";
 import { NavBar, SearchBox, ResultViewBox } from "./components";
 import { useEffect } from "react";
@@ -170,10 +171,8 @@ const LabComponent = ({
 
 const AnalyticsComponent = () => {
   return (
-    <div className="flex flex-1 flex-row flex-block overflow-hidden">
-      <div className="atable-parent flex flex-col w-full overflow-hidden">
-        <AnalyticsTable />
-      </div>
+    <div className="flex flex-1 flex-col overflow-auto">
+      <AnalyticsTable />
     </div>
   );
 };

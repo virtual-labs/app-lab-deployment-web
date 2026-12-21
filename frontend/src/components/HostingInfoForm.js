@@ -39,7 +39,7 @@ const HostingInfoForm = ({ temLab, setModal }) => {
 
     const validButton = document.getElementById("valid-label");
     if (validButton) {
-      if (validButton.innerText === "Invalid Decsriptor") {
+      if (validButton.innerText === "Invalid Descriptor") {
         alert("Descriptor is not valid");
         return;
       }
