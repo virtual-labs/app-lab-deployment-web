@@ -20,6 +20,7 @@ const NavBar = ({
   setViewUsers,
   viewDashboard,
   setViewDashboard,
+  children,
 }) => {
   const { isAdmin, canDeploy } = useCurrentUser();
   const { deployLabList, setDeployLabList } = useDeployLabList();
@@ -174,12 +175,35 @@ const NavBar = ({
   });
 
   const pages = [
-    { key: "dashboard", label: "Dashboard" },
-    { key: "search", label: "Lab Search" },
-    canDeploy && { key: "deploy", label: `Deploy List (${deployLabList.length})` },
-    { key: "hosting", label: "Hosting Info" },
-    isAdmin && { key: "users", label: "Users" },
+    { key: "dashboard", label: "Dashboard", icon: <DashboardIcon /> },
+    { key: "search", label: "Lab Search", icon: <SearchIcon /> },
+    canDeploy && {
+      key: "deploy",
+      label: "Deploy List",
+      icon: <RocketIcon size={20} />,
+      count: deployLabList.length,
+    },
+    { key: "hosting", label: "Hosting Info", icon: <ServerIcon /> },
+    isAdmin && { key: "users", label: "Users", icon: <UsersIcon />, group: "Admin" },
   ].filter(Boolean);
+
+  const [collapsed, setCollapsed] = React.useState(() => {
+    try {
+      return localStorage.getItem("vl-sidenav-collapsed") === "1";
+    } catch (e) {
+      return false;
+    }
+  });
+  const toggleCollapsed = () => {
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem("vl-sidenav-collapsed", c ? "0" : "1");
+      } catch (e) {
+        // Remembering the choice is only a convenience.
+      }
+      return !c;
+    });
+  };
 
   const currentPage = viewExpInfo
     ? "experiments"
@@ -243,35 +267,74 @@ const NavBar = ({
           <ProfileMenu user={userInfo} onLogout={logout} />
         </div>
       </header>
-      <nav className="vl-tabs-strip" aria-label="Pages">
-        <div className="vl-tabs-row" role="tablist">
-          {pages.map((p) => (
-            <button
-              key={p.key}
-              role="tab"
-              aria-selected={p.key === currentPage}
-              className={`vl-tab ${p.key === currentPage ? "on" : ""}`}
-              disabled={isDeploying && p.key !== currentPage}
-              title={
-                isDeploying && p.key !== currentPage
-                  ? "A deployment is running: other pages open when it finishes"
-                  : undefined
-              }
-              onClick={() => goTo(p.key)}
-            >
-              {p.label}
-            </button>
-          ))}
-          {currentPage === "experiments" && (
-            <span className="vl-tab on" role="tab" aria-selected="true">
-              Experiments
-            </span>
-          )}
+      <div className="vl-body">
+        <nav
+          className={`vl-sidenav ${collapsed ? "collapsed" : ""}`}
+          aria-label="Pages"
+        >
+          <div className="vl-sidenav-items">
+            {pages.map((p, i) => {
+              const active = p.key === currentPage;
+              const locked = isDeploying && !active;
+              return (
+                <React.Fragment key={p.key}>
+                  {p.group && p.group !== (pages[i - 1] || {}).group && (
+                    <div className="vl-sidenav-group">{p.group}</div>
+                  )}
+                  <button
+                    className={`vl-sidenav-item ${active ? "on" : ""}`}
+                    aria-current={active ? "page" : undefined}
+                    disabled={locked}
+                    title={
+                      locked
+                        ? "A deployment is running: other pages open when it finishes"
+                        : collapsed
+                        ? p.label + (p.count ? ` (${p.count})` : "")
+                        : undefined
+                    }
+                    onClick={() => goTo(p.key)}
+                  >
+                    <span className="vl-sidenav-icon">
+                      {p.icon}
+                      {collapsed && p.count > 0 && (
+                        <span className="vl-sidenav-dot">{p.count}</span>
+                      )}
+                    </span>
+                    <span className="vl-sidenav-label">{p.label}</span>
+                    {!collapsed && p.count > 0 && (
+                      <span className="vl-sidenav-count">{p.count}</span>
+                    )}
+                  </button>
+                </React.Fragment>
+              );
+            })}
+            {currentPage === "experiments" && (
+              <div className="vl-sidenav-item on" aria-current="page">
+                <span className="vl-sidenav-icon">
+                  <ListIcon />
+                </span>
+                <span className="vl-sidenav-label">Experiments</span>
+              </div>
+            )}
+          </div>
           {isDeploying && (
-            <span className="vl-tabs-note">Deployment in progress</span>
+            <div className="vl-sidenav-note" title="Deployment in progress">
+              <span className="vl-sidenav-pulse" />
+              <span className="vl-sidenav-label">Deployment in progress</span>
+            </div>
           )}
-        </div>
-      </nav>
+          <button
+            className="vl-sidenav-toggle"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? "Expand the menu" : "Collapse the menu"}
+            title={collapsed ? "Expand the menu" : "Collapse the menu"}
+          >
+            <CollapseIcon flipped={collapsed} />
+            <span className="vl-sidenav-label">Collapse menu</span>
+          </button>
+        </nav>
+        <main className="vl-main">{children}</main>
+      </div>
     </>
   );
 };
@@ -343,14 +406,66 @@ const ProfileMenu = ({ user, onLogout }) => {
   );
 };
 
+const Icon = ({ children, size = 20 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {children}
+  </svg>
+);
+
+const DashboardIcon = () => (
+  <Icon>
+    <rect x="3" y="3" width="7" height="9" rx="1.5" />
+    <rect x="14" y="3" width="7" height="5" rx="1.5" />
+    <rect x="14" y="12" width="7" height="9" rx="1.5" />
+    <rect x="3" y="16" width="7" height="5" rx="1.5" />
+  </Icon>
+);
+
+const SearchIcon = () => (
+  <Icon>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5" />
+  </Icon>
+);
+
+const ServerIcon = () => (
+  <Icon>
+    <rect x="3" y="4" width="18" height="7" rx="1.5" />
+    <rect x="3" y="13" width="18" height="7" rx="1.5" />
+    <path d="M7 7.5h.01M7 16.5h.01" />
+  </Icon>
+);
+
+const UsersIcon = () => (
+  <Icon>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" />
+    <path d="M16 4.6a3.5 3.5 0 010 6.8M18.5 14.4c1.9.8 3 2.8 3 5.6" />
+  </Icon>
+);
+
+const ListIcon = () => (
+  <Icon>
+    <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
+  </Icon>
+);
+
+const CollapseIcon = ({ flipped }) => (
+  <Icon size={18}>
+    <g transform={flipped ? "rotate(180 12 12)" : undefined}>
+      <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" />
+    </g>
+  </Icon>
+);
+
 const PlusIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
     <path d="M12 5v14M5 12h14" />
   </svg>
 );
 
-const RocketIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+const RocketIcon = ({ size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" />
     <path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z" />
     <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />

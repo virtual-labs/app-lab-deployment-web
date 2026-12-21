@@ -146,49 +146,237 @@ body,
   gap: 10px;
 }
 
-.vl-tabs-strip {
-  padding: 10px 24px;
-  border-bottom: 1px solid var(--vl-border);
-  background-color: var(--vl-page);
-}
+/* ---------- Left navigation ---------- */
 
-.vl-tabs-row {
+/* Below the header: the sidebar on the left, the page on the right. */
+.vl-body {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  flex: 1;
+  min-height: 0;
 }
 
-.vl-tab {
-  padding: 7px 14px;
-  border: 1px solid var(--vl-sec-border);
-  border-radius: 6px;
-  background-color: var(--vl-sec-bg);
-  color: var(--vl-navy);
+.vl-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Navy, like the header, so together they frame the page. */
+.vl-sidenav {
+  display: flex;
+  flex-direction: column;
+  width: 224px;
+  flex-shrink: 0;
+  padding: 14px 12px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: var(--vl-navy);
+  transition: width 0.15s ease;
+}
+
+.vl-sidenav-items {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+}
+
+.vl-sidenav-group {
+  margin: 14px 10px 4px;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.vl-sidenav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.78);
   font-size: 14px;
   font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
 }
 
-.vl-tab:hover:not(:disabled) {
-  background-color: #e2e7ef;
+.vl-sidenav-item:hover:not(:disabled):not(.on) {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #fff;
 }
 
-.vl-tab.on,
-.vl-tab.on:hover {
-  border-color: var(--vl-saffron);
-  background-color: var(--vl-saffron-lite);
+/* The current page: saffron bar on the left, lighter background */
+.vl-sidenav-item.on {
+  background-color: rgba(232, 147, 10, 0.16);
+  color: #fff;
   font-weight: 600;
 }
 
-.vl-tab:disabled {
-  opacity: 0.5;
+.vl-sidenav-item.on::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background-color: var(--vl-saffron);
+}
+
+.vl-sidenav-item.on .vl-sidenav-icon {
+  color: var(--vl-saffron);
+}
+
+.vl-sidenav-item:disabled {
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
-.vl-tabs-note {
+.vl-sidenav-item:focus-visible,
+.vl-sidenav-toggle:focus-visible {
+  outline: 2px solid var(--vl-saffron);
+  outline-offset: 1px;
+}
+
+.vl-sidenav-icon {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.vl-sidenav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vl-sidenav-count {
+  min-width: 22px;
   margin-left: auto;
-  color: var(--vl-muted);
+  padding: 1px 7px;
+  border-radius: 10px;
+  background-color: var(--vl-saffron);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.vl-sidenav-dot {
+  position: absolute;
+  top: -7px;
+  right: -9px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border: 2px solid var(--vl-navy);
+  border-radius: 9px;
+  background-color: var(--vl-saffron);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+}
+
+.vl-sidenav-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.vl-sidenav-pulse {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-color: var(--vl-saffron);
+  animation: vl-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes vl-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vl-sidenav,
+  .vl-sidenav-pulse {
+    transition: none;
+    animation: none;
+  }
+}
+
+.vl-sidenav-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 38px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0 0 8px 8px;
+  color: rgba(255, 255, 255, 0.55);
   font-size: 13px;
+  white-space: nowrap;
+}
+
+.vl-sidenav-toggle:hover {
+  color: #fff;
+}
+
+/* Collapsed: icons only, labels as tooltips */
+.vl-sidenav.collapsed {
+  width: 68px;
+}
+
+.vl-sidenav.collapsed .vl-sidenav-label,
+.vl-sidenav.collapsed .vl-sidenav-group {
+  display: none;
+}
+
+.vl-sidenav.collapsed .vl-sidenav-item,
+.vl-sidenav.collapsed .vl-sidenav-toggle {
+  justify-content: center;
+  padding: 0;
+}
+
+.vl-sidenav.collapsed .vl-sidenav-note {
+  justify-content: center;
+  margin: 8px 0;
+}
+
+/* Narrow windows: icons only, whatever was chosen */
+@media (max-width: 900px) {
+  .vl-sidenav {
+    width: 68px;
+  }
+  .vl-sidenav .vl-sidenav-label,
+  .vl-sidenav .vl-sidenav-group,
+  .vl-sidenav .vl-sidenav-count,
+  .vl-sidenav-toggle {
+    display: none;
+  }
+  .vl-sidenav .vl-sidenav-item {
+    justify-content: center;
+    padding: 0;
+  }
 }
 
 /* ---------- Profile menu ---------- */

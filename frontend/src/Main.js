@@ -117,7 +117,6 @@ function Main() {
         <DescriptorTemplateProvider>
           <div className="vl-app flex flex-col h-screen w-screen overflow-hidden">
             {modal && <AddLab setModal={setModal} />}
-            <div className="flex flex-col">
               <NavBar
                 setModal={setModal}
                 setShowDeployTab={setShowDeployTab}
@@ -130,8 +129,7 @@ function Main() {
                 setViewDashboard={setViewDashboard}
                 viewDashboard={viewDashboard}
                 viewExpInfo={viewExpInfo}
-              />
-            </div>
+              >
             {!viewExpInfo && viewDashboard && <DashboardPage />}
             {!viewExpInfo && !viewDashboard && viewUsers && <UsersPage />}
             {!viewExpInfo &&
@@ -153,6 +151,7 @@ function Main() {
               ))}
             {!viewExpInfo && !viewDashboard && !viewUsers && viewAnalytics && <AnalyticsComponent />}
             {viewExpInfo && <ExperimentTable labName={labname} />}
+              </NavBar>
           </div>
         </DescriptorTemplateProvider>
       </LabListProvider>
