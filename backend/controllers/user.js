@@ -29,7 +29,9 @@ const getUser = async (req, res) => {
 
   const info = await getUserInfo();
 
-  return res.status(StatusCodes.OK).json({ info });
+  // The app role decides which buttons and pages the frontend shows.
+  const role = req.appUser ? req.appUser.role : null;
+  return res.status(StatusCodes.OK).json({ info: info && { ...info, role }, role });
 };
 
 module.exports = {

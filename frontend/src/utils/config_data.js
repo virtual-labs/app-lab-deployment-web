@@ -84,6 +84,7 @@ function authHeaders() {
 const SEARCH_API = BASE_URL + "/api/lab";
 const AUTH_API = BASE_URL + "/auth/github/access_token";
 const USER_API = BASE_URL + "/api/user";
+const ADMIN_API = BASE_URL + "/api/admin";
 const LOGIN_API = BASE_URL + "/auth/github";
 
 function useDescriptorSource() {
@@ -202,6 +203,7 @@ export {
   useConfig,
   AUTH_API,
   USER_API,
+  ADMIN_API,
   LOGIN_API,
   validateDate,
   validateURL,

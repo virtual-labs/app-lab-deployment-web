@@ -6,7 +6,7 @@ const { UnauthenticatedError, ForbiddenError } = require("../errors");
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 500;
 
-// Comma-separated list, for example "alice,bob". Empty means any GitHub user.
+// Comma-separated list, for example "alice,bob".
 const parseList = (value) =>
   (value || "")
     .split(",")
@@ -32,12 +32,24 @@ const readToken = (req) => {
 const lookupGithubUser = async (token) => {
   const octokit = new Octokit({ auth: token });
   const { data } = await octokit.users.getAuthenticated();
-  return { login: data.login, id: data.id };
+  return {
+    login: data.login,
+    id: data.id,
+    name: data.name || "",
+    avatarUrl: data.avatar_url || "",
+  };
+};
+
+// The app's own user list decides who may sign in, and with which role.
+const lookupAppUser = async (githubUser) => {
+  const { findActiveUserForSignIn } = require("../db/users");
+  const row = await findActiveUserForSignIn(githubUser);
+  return row ? { login: row.github_login, role: row.role } : null;
 };
 
 const createAuthenticate = ({
   lookupUser = lookupGithubUser,
-  allowedUsers = () => parseList(process.env.ALLOWED_GITHUB_USERS),
+  authorizeUser = lookupAppUser,
   now = Date.now,
 } = {}) => {
   const cache = new Map();
@@ -70,15 +82,17 @@ const createAuthenticate = ({
       cache.set(key, entry);
     }
 
-    const allowed = allowedUsers();
-    if (allowed.length && !allowed.includes(entry.user.login.toLowerCase())) {
+    // Checked on every request, so a role change or removal applies at once.
+    const appUser = await authorizeUser(entry.user);
+    if (!appUser) {
       throw new ForbiddenError(
-        `GitHub user ${entry.user.login} is not allowed to use this app`
+        `GitHub user ${entry.user.login} does not have access to this app. Ask an admin to add you.`
       );
     }
 
     req.githubUser = entry.user;
     req.githubToken = token;
+    req.appUser = appUser;
 
     // Existing controllers read access_token from the query or body.
     if (req.query && !req.query.access_token) req.query.access_token = token;

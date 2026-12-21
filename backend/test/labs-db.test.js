@@ -30,7 +30,7 @@ test.before(async () => {
   const { getPool } = require("../db/pool");
   const { migrate } = require("../db/migrate");
   pool = getPool();
-  await pool.query("drop table if exists hostings, labs, schema_migrations");
+  await pool.query("drop table if exists hostings, labs, app_users, schema_migrations");
   await migrate(pool, { log: () => {} });
   controllers = require("../controllers/lab");
 });
@@ -189,4 +189,137 @@ test("the sheet import writes labs and history, and is safe to rerun", { skip },
   assert.equal(history[2].lab_id, null);
   const { rows: fromApp } = await pool.query("select count(*)::int as n from hostings where source = 'app'");
   assert.equal(fromApp[0].n, 2);
+});
+
+// ---------- Users and roles ----------
+
+const express = require("express");
+require("express-async-errors");
+
+// The admin API behind a stand-in for sign-in: the test says who is calling.
+const startAdminApi = async () => {
+  const adminRouter = require("../routes/admin");
+  const errorHandler = require("../middleware/error-handler");
+  const api = express();
+  api.use(express.json());
+  api.set("lookupGithubAccount", async (login) => {
+    if (login.toLowerCase() === "ghost-user") {
+      const { BadRequestError } = require("../errors");
+      throw new BadRequestError(`No GitHub user named ${login}`);
+    }
+    return { login: login.toLowerCase() === "newperson" ? "NewPerson" : login, name: "Test Name", avatarUrl: "" };
+  });
+  api.use((req, res, next) => {
+    req.appUser = { login: req.get("x-test-login"), role: req.get("x-test-role") };
+    req.githubToken = "test";
+    next();
+  });
+  api.use("/api/admin", adminRouter);
+  api.use(errorHandler);
+  const server = await new Promise((resolve) => {
+    const s = api.listen(0, () => resolve(s));
+  });
+  const base = `http://127.0.0.1:${server.address().port}/api/admin`;
+  const call = async (method, path, { as = ["ravikiran2020", "admin"], body } = {}) => {
+    const response = await fetch(base + path, {
+      method,
+      headers: { "content-type": "application/json", "x-test-login": as[0], "x-test-role": as[1] },
+      body: body && JSON.stringify(body),
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  return { call, close: () => server.close() };
+};
+
+test("the migration makes ravikiran2020 the first admin", { skip }, async () => {
+  const { findActiveUserForSignIn } = require("../db/users");
+  const row = await findActiveUserForSignIn({ login: "RaviKiran2020", name: "Ravi", avatarUrl: "a.png" });
+  assert.equal(row.role, "admin");
+  const { rows } = await pool.query("select github_login, name, last_seen_at from app_users");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].github_login, "RaviKiran2020"); // GitHub's spelling is kept
+  assert.equal(rows[0].name, "Ravi");
+  assert.ok(rows[0].last_seen_at);
+});
+
+test("admins add users, change roles and turn access off", { skip }, async () => {
+  const { call, close } = await startAdminApi();
+  try {
+    let r = await call("POST", "/users", { body: { login: "@newperson", role: "deployer" } });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(r.body.user.login, "NewPerson");
+    assert.equal(r.body.user.addedBy, "ravikiran2020");
+
+    r = await call("POST", "/users", { body: { login: "newPERSON", role: "viewer" } });
+    assert.equal(r.status, 400);
+    assert.match(r.body.msg, /already a user/);
+
+    r = await call("POST", "/users", { body: { login: "ghost-user", role: "viewer" } });
+    assert.equal(r.status, 400);
+    assert.match(r.body.msg, /No GitHub user/);
+
+    r = await call("POST", "/users", { body: { login: "bad name", role: "viewer" } });
+    assert.equal(r.status, 400);
+    r = await call("POST", "/users", { body: { login: "someone", role: "owner" } });
+    assert.equal(r.status, 400);
+
+    r = await call("PATCH", "/users/newperson", { body: { role: "viewer" } });
+    assert.equal(r.body.user.role, "viewer");
+    r = await call("PATCH", "/users/newperson", { body: { active: false } });
+    assert.equal(r.body.user.active, false);
+
+    const { findActiveUserForSignIn } = require("../db/users");
+    assert.equal(await findActiveUserForSignIn({ login: "newperson" }), null);
+
+    r = await call("GET", "/users");
+    assert.deepEqual(r.body.users.map((u) => [u.login, u.role, u.active]), [
+      ["RaviKiran2020", "admin", true],
+      ["NewPerson", "viewer", false],
+    ]);
+
+    r = await call("PATCH", "/users/nobody", { body: { role: "viewer" } });
+    assert.equal(r.status, 404);
+  } finally {
+    close();
+  }
+});
+
+test("the app always keeps an active admin", { skip }, async () => {
+  const { call, close } = await startAdminApi();
+  try {
+    let r = await call("PATCH", "/users/ravikiran2020", { body: { role: "deployer" } });
+    assert.equal(r.status, 400);
+    assert.match(r.body.msg, /only admin/);
+    r = await call("PATCH", "/users/ravikiran2020", { body: { active: false } });
+    assert.equal(r.status, 400);
+    r = await call("DELETE", "/users/ravikiran2020");
+    assert.equal(r.status, 400);
+    assert.match(r.body.msg, /cannot remove yourself/);
+
+    // With a second admin, one admin may step down.
+    await call("PATCH", "/users/newperson", { body: { role: "admin", active: true } });
+    r = await call("PATCH", "/users/ravikiran2020", { as: ["NewPerson", "admin"], body: { role: "deployer" } });
+    assert.equal(r.status, 200);
+    r = await call("DELETE", "/users/newperson", { as: ["RaviKiran2020", "deployer"] });
+    assert.equal(r.status, 403); // no longer an admin
+    // Restore for any later tests.
+    await call("PATCH", "/users/ravikiran2020", { as: ["NewPerson", "admin"], body: { role: "admin" } });
+    r = await call("DELETE", "/users/newperson");
+    assert.equal(r.status, 200);
+    assert.equal(r.body.removed, "NewPerson");
+  } finally {
+    close();
+  }
+});
+
+test("only admins can use the admin API", { skip }, async () => {
+  const { call, close } = await startAdminApi();
+  try {
+    for (const role of ["deployer", "viewer"]) {
+      const r = await call("GET", "/users", { as: ["someone", role] });
+      assert.equal(r.status, 403);
+    }
+  } finally {
+    close();
+  }
 });

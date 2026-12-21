@@ -20,6 +20,8 @@ import { USER_API } from "./utils/config_data";
 import AnalyticsTable from "./components/AnalyticsTable";
 import { useParams } from "react-router-dom";
 import ExperimentTable from "./components/ExperimentTable";
+import UsersPage from "./components/UsersPage";
+import { CurrentUserProvider } from "./utils/useCurrentUser";
 
 function Main() {
   const [present, setPresent] = useState(DEFAULT_SECTION);
@@ -29,6 +31,8 @@ function Main() {
   const [userInfo, setUserInfo] = useState({});
   const [showDeployTab, setShowDeployTab] = useState(false);
   const [viewAnalytics, setViewAnalytics] = useState(false);
+  const [viewUsers, setViewUsers] = useState(false);
+  const [accessError, setAccessError] = useState("");
 
   const { labname } = useParams();
 
@@ -83,18 +87,27 @@ function Main() {
         window.location.href = LOGIN_API;
         return;
       }
+      if (response.status === 403) {
+        // Signed in to GitHub, but not on the app's user list.
+        const body = await response.json().catch(() => ({}));
+        setAccessError(body.msg || "Your GitHub account does not have access to this app.");
+        return;
+      }
       if (!response.ok) {
         response = await response.json();
         alert("Error fetching user info : " + response.msg);
         return;
       }
       response = await response.json();
-      setUserInfo(response.info);
+      setUserInfo({ ...(response.info || {}), role: response.role });
     }
     fetchData();
   }, []);
 
+  if (accessError) return <NoAccess message={accessError} />;
+
   return (
+    <CurrentUserProvider value={{ user: userInfo, role: userInfo.role || null }}>
     <SearchListProvider>
       <LabListProvider>
         <DescriptorTemplateProvider>
@@ -108,11 +121,15 @@ function Main() {
                 userInfo={userInfo}
                 setViewAnalytics={setViewAnalytics}
                 viewAnalytics={viewAnalytics}
+                setViewUsers={setViewUsers}
+                viewUsers={viewUsers}
                 viewExpInfo={viewExpInfo}
               />
             </div>
+            {!viewExpInfo && viewUsers && <UsersPage />}
             {!viewExpInfo &&
               !viewAnalytics &&
+              !viewUsers &&
               (showDeployTab ? (
                 <DeployLabComponent />
               ) : (
@@ -126,14 +143,33 @@ function Main() {
                   }}
                 />
               ))}
-            {!viewExpInfo && viewAnalytics && <AnalyticsComponent />}
+            {!viewExpInfo && !viewUsers && viewAnalytics && <AnalyticsComponent />}
             {viewExpInfo && <ExperimentTable labName={labname} />}
           </div>
         </DescriptorTemplateProvider>
       </LabListProvider>
     </SearchListProvider>
+    </CurrentUserProvider>
   );
 }
+
+const NoAccess = ({ message }) => (
+  <div className="flex flex-col h-screen w-screen items-center justify-center bg-gray-100 p-6">
+    <div className="bg-white rounded-lg shadow p-8 max-w-md text-center">
+      <h1 className="text-2xl font-bold text-gray-800 mb-3">No access yet</h1>
+      <p className="text-gray-600 mb-6">{message}</p>
+      <button
+        className="nav-logout-button"
+        onClick={() => {
+          localStorage.removeItem("accessToken");
+          window.location.href = "/";
+        }}
+      >
+        Sign out
+      </button>
+    </div>
+  </div>
+);
 
 const DeployLabComponent = () => {
   const { deployLabList } = useDeployLabList();

@@ -473,3 +473,120 @@
   font-size: 14px;
   text-decoration: underline;
 }
+
+/* ---------- Users page ---------- */
+
+.users-table th {
+  padding: 14px 16px;
+  background-color: #f5f5f5;
+  color: #202124;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.users-table td {
+  padding: 12px 16px;
+  border-top: 1px solid var(--vl-border);
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+.users-table tbody tr:hover {
+  background-color: var(--vl-teal-light);
+}
+
+.users-table tr.inactive td {
+  background-color: #fafafa;
+}
+
+.users-table tr.inactive .users-avatar,
+.users-table tr.inactive a {
+  opacity: 0.55;
+}
+
+.users-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 2px solid var(--vl-teal-dark);
+  background-color: #fff;
+  color: var(--vl-teal-dark);
+  font-weight: 600;
+}
+
+.users-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.users-status {
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.users-status.on {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.users-status.off {
+  background-color: #e5e7eb;
+  color: #4b5563;
+}
+
+.users-primary-button,
+.users-secondary-button,
+.users-danger-button {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.users-primary-button {
+  background-color: var(--vl-teal);
+  color: #fff;
+  font-weight: 600;
+}
+
+.users-primary-button:hover:not(:disabled) {
+  background-color: var(--vl-teal-hover);
+}
+
+.users-secondary-button {
+  border: 1px solid #d1d5db;
+  background-color: #fff;
+  color: #374151;
+}
+
+.users-secondary-button:hover:not(:disabled) {
+  border-color: var(--vl-teal);
+  color: var(--vl-teal-dark);
+}
+
+.users-danger-button {
+  border: 1px solid #fecaca;
+  background-color: #fff;
+  color: var(--vl-red);
+}
+
+.users-danger-button:hover:not(:disabled) {
+  background-color: #fef2f2;
+}
+
+.users-primary-button:disabled,
+.users-secondary-button:disabled,
+.users-danger-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

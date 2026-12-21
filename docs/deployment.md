@@ -41,10 +41,26 @@ that branch deploy by themselves; other branches are skipped.
 | --- | --- |
 | `GITHUB_OWNER` | `virtual-labs` |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | the production GitHub OAuth App; callback `https://<project>.vercel.app/callback` |
-| `ALLOWED_GITHUB_USERS` | GitHub usernames allowed in, comma-separated |
 | `DATABASE_URL` | Supabase transaction pooler (port 6543) |
 | `MIGRATION_DATABASE_URL` | Supabase session pooler (port 5432), used by migrations during the build |
 | `DATABASE_CA_CERT` | Supabase CA certificate on one line, `\n` between lines |
+
+## Users and roles
+
+Who may sign in, and what they may do, is kept in the `app_users` table and
+managed on the **Users** page (admins only, in the page menu). The first admin,
+`ravikiran2020`, is added by migration `003_app_users`.
+
+| Role | Can |
+| --- | --- |
+| Viewer | search labs, read descriptors, see Hosting Info and experiments |
+| Deployer | everything a Viewer can, plus add labs, edit descriptors, deploy and revert |
+| Admin | everything a Deployer can, plus add users, change roles, turn access off |
+
+The server checks the role on every request, so a change applies at once.
+The app always keeps at least one active admin, and an admin cannot remove
+themselves. `ALLOWED_GITHUB_USERS` is no longer used and can be deleted from
+Vercel.
 
 ## Local development
 

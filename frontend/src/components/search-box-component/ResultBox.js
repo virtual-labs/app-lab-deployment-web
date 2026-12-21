@@ -3,8 +3,10 @@ import axios from "axios";
 import { SEARCH_API } from "../../utils/config_data";
 import ReactLoading from "react-loading";
 import HostingInfoForm from "../HostingInfoForm";
+import { useCurrentUser } from "../../utils/useCurrentUser";
 
 const ResultBox = ({ result, setPresent, present, inList }) => {
+  const { canDeploy } = useCurrentUser();
   const [loading, setLoading] = React.useState(false);
 
   const [modal, setModal] = React.useState(false);
@@ -121,7 +123,7 @@ const ResultBox = ({ result, setPresent, present, inList }) => {
       <div className="result-page-url">{result.labLink}</div>
       <p className="paragraph"></p>
       <div className="result-heading flex flex-row">
-        {inList ? (
+        {!canDeploy ? null : inList ? (
           <span className="italic tex-base text-gray-500 flex items-center">
             {"Added to deploy"}
           </span>

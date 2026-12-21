@@ -16,18 +16,23 @@ const {
   getDeployedLabs,
   getWorkflowList,
 } = require("../controllers/lab");
+const { requireRole } = require("../middleware/require-role");
+
+// Reading is open to every signed-in user (Viewer and up). Anything that
+// changes a repository, starts a workflow or records a hosting needs Deployer.
+const deployer = requireRole("deployer");
 
 router.route("/").get(getLabs);
 router.route("/get_descriptor").get(getLabDescriptor);
-router.route("/commit_descriptor").post(commitDescriptor);
-router.route("/add_lab").post(addLab);
-router.route("/deploy").post(deployLab);
-router.route("/status").post(statusLab);
-router.route("/add_analytics").post(addAnalytics);
-router.route("/create_tag").post(createTag);
+router.route("/commit_descriptor").post(deployer, commitDescriptor);
+router.route("/add_lab").post(deployer, addLab);
+router.route("/deploy").post(deployer, deployLab);
+router.route("/status").post(deployer, statusLab);
+router.route("/add_analytics").post(deployer, addAnalytics);
+router.route("/create_tag").post(deployer, createTag);
 router.route("/get_latest_tag").get(getLatestTag);
 router.route("/get_deployed_lab_list").get(getDeployedLabList);
-router.route("/revert_tag").post(revertTag);
+router.route("/revert_tag").post(deployer, revertTag);
 router.route("/get_deployed_labs").get(getDeployedLabs);
 router.route("/get_workflow_list").get(getWorkflowList);
 

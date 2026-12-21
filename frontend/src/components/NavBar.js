@@ -4,6 +4,7 @@ import { useDeployLabList } from "../utils/useLabList";
 
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import { useCurrentUser, ROLE_LABELS } from "../utils/useCurrentUser";
 
 import { SEARCH_API } from "../utils/config_data";
 
@@ -15,7 +16,10 @@ const NavBar = ({
   viewAnalytics,
   setViewAnalytics,
   viewExpInfo,
+  viewUsers,
+  setViewUsers,
 }) => {
+  const { isAdmin, canDeploy } = useCurrentUser();
   const { deployLabList, setDeployLabList } = useDeployLabList();
   const navigate = useNavigate();
   const [deployLoading, setDeployLoading] = React.useState(false);
@@ -169,12 +173,15 @@ const NavBar = ({
 
   const pages = [
     { key: "search", label: "Lab Search" },
-    { key: "deploy", label: `Deploy List (${deployLabList.length})` },
+    canDeploy && { key: "deploy", label: `Deploy List (${deployLabList.length})` },
     { key: "hosting", label: "Hosting Info" },
-  ];
+    isAdmin && { key: "users", label: "Users" },
+  ].filter(Boolean);
 
   const currentPage = viewExpInfo
     ? "experiments"
+    : viewUsers
+    ? "users"
     : viewAnalytics
     ? "hosting"
     : showDeployTab
@@ -184,13 +191,14 @@ const NavBar = ({
   const currentLabel =
     currentPage === "experiments"
       ? "Experiments"
-      : pages.find((p) => p.key === currentPage).label;
+      : (pages.find((p) => p.key === currentPage) || pages[0]).label;
 
   const goTo = (key) => {
     if (isDeploying && key !== currentPage) return;
     if (viewExpInfo) navigate("/dashboard");
     setShowDeployTab(key === "deploy");
     setViewAnalytics(key === "hosting");
+    setViewUsers(key === "users");
   };
 
   const logout = () => {
@@ -219,6 +227,7 @@ const NavBar = ({
               {deployLabList.length} lab{deployLabList.length > 1 ? "s" : ""}
             </button>
           )}
+          {canDeploy && (
           <button
             className="nav-round-button"
             onClick={() => setModal(true)}
@@ -227,6 +236,8 @@ const NavBar = ({
           >
             <PlusIcon />
           </button>
+          )}
+          {canDeploy && (
           <button
             className="nav-round-button relative"
             onClick={() => goTo(currentPage === "deploy" ? "search" : "deploy")}
@@ -243,6 +254,7 @@ const NavBar = ({
               <span className="nav-count-badge">{deployLabList.length}</span>
             )}
           </button>
+          )}
           <PageMenu
             pages={pages}
             currentPage={currentPage}
@@ -346,7 +358,9 @@ const ProfileMenu = ({ user, onLogout }) => {
         <div className="nav-dropdown nav-profile-dropdown" role="menu">
           <div className="nav-profile-card">
             <div className="flex flex-row gap-2 mb-1">
-              <span className="nav-badge dark">GitHub</span>
+              {user?.role && (
+                <span className="nav-badge dark">{ROLE_LABELS[user.role]}</span>
+              )}
               {login && <span className="nav-badge">@{login}</span>}
             </div>
             <div className="nav-profile-name">{name || "Signed in"}</div>

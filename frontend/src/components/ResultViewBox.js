@@ -8,12 +8,14 @@ import ReactLoading from "react-loading";
 import { useState } from "react";
 import Ajv from "ajv";
 import { useConfig } from "../utils/config_data";
+import { useCurrentUser } from "../utils/useCurrentUser";
 
 const ResultViewBox = ({ present, json, loading, setLoading }) => {
   const jsonEditorRef = useRef(null);
   const [isValid, setIsValid] = useState(true);
   const [validationErrors, setValidationErrors] = useState([]);
 
+  const { canDeploy } = useCurrentUser();
   const ajv = new Ajv();
   const { descriptor } = useConfig();
 
@@ -138,15 +140,24 @@ const ResultViewBox = ({ present, json, loading, setLoading }) => {
         >
           {isValid ? "Valid Descriptor" : "Invalid Descriptor"}
         </button>
-        <button
-          onClick={handleClick}
-          className="px-2 submit-button text-gray-100 text-lg"
-        >
-          Save
-        </button>
+        {canDeploy && (
+          <button
+            onClick={handleClick}
+            className="px-2 submit-button text-gray-100 text-lg"
+          >
+            Save
+          </button>
+        )}
       </div>
       <div className="flex-1 flex flex-col p-0 overflow-auto border-l-2 border-gray-200">
-        <Editor ref={setRef} value={json} onChange={handleChange} />
+        <Editor
+          key={canDeploy ? "edit" : "view"}
+          ref={setRef}
+          value={json}
+          onChange={handleChange}
+          mode={canDeploy ? "tree" : "view"}
+          allowedModes={canDeploy ? undefined : ["view"]}
+        />
       </div>
     </>
   );

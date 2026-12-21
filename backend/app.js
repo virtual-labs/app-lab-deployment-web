@@ -15,6 +15,7 @@ const GitHubStrategy = require("passport-github2").Strategy;
 // routers
 const labRouter = require("./routes/lab");
 const userRouter = require("./routes/user");
+const adminRouter = require("./routes/admin");
 
 // error handler
 const notFoundMiddleware = require("./middleware/not-found");
@@ -126,6 +127,7 @@ app.post("/auth/github/access_token", (req, res) => {
 // routes: every /api call needs a signed-in GitHub user
 app.use("/api/lab", authenticate, labRouter);
 app.use("/api/user", authenticate, userRouter);
+app.use("/api/admin", authenticate, adminRouter);
 
 app.use(notFoundMiddleware);
 app.use(errorHandlerMiddleware);
