@@ -88,9 +88,12 @@ File > Download > Microsoft Excel (.xlsx), save it in `backend/secrets/`
 cd backend
 npm install                      # once, for exceljs
 npm run migrate
-npm run import:sheets -- --xlsx secrets/lab-deployment-export.xlsx --dry-run
-npm run import:sheets -- --xlsx secrets/lab-deployment-export.xlsx
+node scripts/import-from-sheets.js --xlsx secrets/lab-deployment-export.xlsx --dry-run
+node scripts/import-from-sheets.js --xlsx secrets/lab-deployment-export.xlsx
 ```
+
+Call the script with `node` as above. In PowerShell, `npm run import:sheets -- ...`
+does not work: PowerShell drops the `--`, so the options never reach the script.
 
 Do not export as CSV: a CSV loses the links, and the repo link is how each
 row is matched to its lab.
