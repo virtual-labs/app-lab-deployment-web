@@ -62,6 +62,21 @@ The app always keeps at least one active admin, and an admin cannot remove
 themselves. `ALLOWED_GITHUB_USERS` is no longer used and can be deleted from
 Vercel.
 
+## Dashboard
+
+The **Dashboard** page (every role; Viewers start on it) shows what is hosted on
+Virtual Labs, read from the `labs` table:
+
+- **Summary:** totals, a card per phase, and institute-wise and domain-wise
+  tables with labs, experiments and labs per phase. Clicking a phase card or a
+  row opens the lab list filtered to it.
+- **All labs:** every hosted lab with institute, domain, phase, number of
+  experiments (links to the lab's experiment list), last update and version,
+  with filters and a CSV download.
+
+Phases need no code change: a new value such as `4` or `4-ext` appears as
+"Phase 4" or "Phase 4 Extended" with its own card and column.
+
 ## Local development
 
 ```bash

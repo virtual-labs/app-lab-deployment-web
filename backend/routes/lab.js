@@ -15,6 +15,7 @@ const {
   revertTag,
   getDeployedLabs,
   getWorkflowList,
+  getDashboard,
 } = require("../controllers/lab");
 const { requireRole } = require("../middleware/require-role");
 
@@ -23,6 +24,7 @@ const { requireRole } = require("../middleware/require-role");
 const deployer = requireRole("deployer");
 
 router.route("/").get(getLabs);
+router.route("/dashboard").get(getDashboard);
 router.route("/get_descriptor").get(getLabDescriptor);
 router.route("/commit_descriptor").post(deployer, commitDescriptor);
 router.route("/add_lab").post(deployer, addLab);

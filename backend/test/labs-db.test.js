@@ -323,3 +323,18 @@ test("only admins can use the admin API", { skip }, async () => {
     close();
   }
 });
+
+test("the dashboard lists hosted labs with domain, phase and times hosted", { skip }, async () => {
+  const res = fakeRes();
+  await controllers.getDashboard({}, res);
+  assert.equal(res.statusCode, 200);
+  const ds = res.body.labs.find((l) => l.repoName === "ds-iitd");
+  assert.equal(ds.timesHosted, 2); // hosted once, then reverted
+  assert.equal(ds.institute, "IIT Delhi");
+  assert.equal(ds.phase, "Phase-III");
+  assert.equal(ds.experiments, 10);
+  assert.match(ds.lastUpdated, /^\d{4}-\d{2}-\d{2}$/);
+  const imported = res.body.labs.find((l) => l.repoName === "imp-lab");
+  assert.equal(imported.timesHosted, 2);
+  assert.ok(res.body.labs.every((l) => l.lastUpdated));
+});

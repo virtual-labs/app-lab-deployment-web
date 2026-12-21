@@ -1,0 +1,270 @@
+import React from "react";
+import axios from "axios";
+import { SEARCH_API } from "../../utils/config_data";
+import { phaseLabel, comparePhases } from "../../utils/phases";
+import DashboardLabs from "./DashboardLabs";
+
+// Dashboard of everything hosted on Virtual Labs, for every role.
+// Summary: totals, a card per phase, and institute-wise and domain-wise
+// tables. All labs: the full list with filters. Summaries are worked out here
+// from the lab list, so they always agree with it.
+
+const NO_FILTERS = { search: "", institute: "", domain: "", phase: "" };
+
+const formatDate = (iso) => {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+};
+
+const number = (n) => (n || 0).toLocaleString("en-IN");
+
+// Groups labs by a field: labs, experiments, labs per phase, last hosted.
+const groupBy = (labs, field) => {
+  const groups = new Map();
+  for (const lab of labs) {
+    const key = lab[field] || "Not set";
+    const g = groups.get(key) || { name: key, labs: 0, experiments: 0, phases: {}, last: "" };
+    g.labs += 1;
+    g.experiments += lab.experiments || 0;
+    g.phases[lab.phase] = (g.phases[lab.phase] || 0) + 1;
+    if (lab.lastUpdated > g.last) g.last = lab.lastUpdated;
+    groups.set(key, g);
+  }
+  return [...groups.values()].sort(
+    (a, b) => b.labs - a.labs || b.experiments - a.experiments || a.name.localeCompare(b.name)
+  );
+};
+
+function DashboardPage() {
+  const [labs, setLabs] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState("");
+  const [tab, setTab] = React.useState("summary");
+  const [filters, setFilters] = React.useState(NO_FILTERS);
+  const scrollRef = React.useRef(null);
+
+  // Each tab starts at the top, wherever the previous one was scrolled to.
+  React.useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [tab]);
+
+  React.useEffect(() => {
+    axios
+      .get(`${SEARCH_API}/dashboard`)
+      .then((response) => setLabs(response.data.labs || []))
+      .catch((err) => setError((err.response && err.response.data && err.response.data.msg) || "Could not load the dashboard. Try reloading the page."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const phases = React.useMemo(
+    () => [...new Set(labs.map((l) => l.phase))].sort(comparePhases),
+    [labs]
+  );
+
+  // Open the lab list filtered to one institute, domain or phase.
+  const showLabs = (changes) => {
+    setFilters({ ...NO_FILTERS, ...changes });
+    setTab("labs");
+  };
+
+  return (
+    <div className="flex flex-1 flex-col overflow-auto" ref={scrollRef}>
+      <div className="flex flex-row flex-wrap items-end gap-4 px-5 pt-4">
+        <h1 className="text-2xl font-bold text-gray-800 pb-2 flex-1">Dashboard</h1>
+        <div className="dash-tabs" role="tablist">
+          {[
+            ["summary", "Summary"],
+            ["labs", `All labs (${labs.length})`],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={tab === key}
+              className={tab === key ? "selected" : ""}
+              onClick={() => setTab(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {error && <div className="mx-5 my-3 px-4 py-3 rounded-md bg-red-50 text-red-700">{error}</div>}
+      {loading && <div className="mx-5 my-6 text-gray-500">Loading the dashboard...</div>}
+
+      {!loading && !error && tab === "summary" && (
+        <Summary labs={labs} phases={phases} showLabs={showLabs} />
+      )}
+      {!loading && !error && tab === "labs" && (
+        <DashboardLabs
+          labs={labs}
+          phases={phases}
+          filters={filters}
+          setFilters={setFilters}
+          clearFilters={() => setFilters(NO_FILTERS)}
+          formatDate={formatDate}
+        />
+      )}
+    </div>
+  );
+}
+
+const Summary = ({ labs, phases, showLabs }) => {
+  const totalExperiments = labs.reduce((sum, l) => sum + (l.experiments || 0), 0);
+  const institutes = groupBy(labs, "institute");
+  const domains = groupBy(labs, "domain");
+  const lastUpdated = labs.reduce((max, l) => (l.lastUpdated > max ? l.lastUpdated : max), "");
+
+  return (
+    <div className="flex flex-col gap-6 px-5 pb-10 pt-3">
+      <section className="dash-tiles" aria-label="Totals">
+        <StatTile label="Labs hosted" value={number(labs.length)} />
+        <StatTile label="Experiments" value={number(totalExperiments)} />
+        <StatTile label="Institutes" value={institutes.length} />
+        <StatTile label="Domains" value={domains.length} />
+        <StatTile label="Last hosting" value={formatDate(lastUpdated)} small />
+      </section>
+
+      <section>
+        <h2 className="dash-section-title">By phase</h2>
+        <div className="dash-phase-cards">
+          {phases.map((phase) => {
+            const inPhase = labs.filter((l) => l.phase === phase);
+            const exps = inPhase.reduce((s, l) => s + (l.experiments || 0), 0);
+            const share = labs.length ? Math.round((inPhase.length / labs.length) * 100) : 0;
+            return (
+              <button
+                key={phase || "none"}
+                className="dash-phase-card"
+                onClick={() => showLabs({ phase })}
+                title={`Show the ${inPhase.length} labs in ${phaseLabel(phase)}`}
+              >
+                <span className="dash-phase-name">{phaseLabel(phase)}</span>
+                <span className="dash-phase-number">{number(inPhase.length)}</span>
+                <span className="dash-phase-unit">labs</span>
+                <span className="dash-phase-sub">{number(exps)} experiments</span>
+                <span className="dash-bar-track" aria-hidden="true">
+                  <span className="dash-bar" style={{ width: `${share}%` }} />
+                </span>
+                <span className="dash-phase-share">{share}% of all labs</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <GroupTable
+        title="Institute-wise hosted summary"
+        firstColumn="Institute"
+        rows={institutes}
+        phases={phases}
+        totalLabs={labs.length}
+        onPick={(name) => showLabs({ institute: name })}
+      />
+      <GroupTable
+        title="Domain-wise hosted summary"
+        firstColumn="Domain"
+        rows={domains}
+        phases={phases}
+        totalLabs={labs.length}
+        onPick={(name) => showLabs({ domain: name })}
+      />
+    </div>
+  );
+};
+
+const StatTile = ({ label, value, small }) => (
+  <div className="dash-tile">
+    <span className="dash-tile-label">{label}</span>
+    <span className={`dash-tile-value ${small ? "small" : ""}`}>{value}</span>
+  </div>
+);
+
+const GroupTable = ({ title, firstColumn, rows, phases, totalLabs, onPick }) => {
+  const maxLabs = Math.max(1, ...rows.map((r) => r.labs));
+  const totals = rows.reduce(
+    (t, r) => {
+      t.labs += r.labs;
+      t.experiments += r.experiments;
+      for (const p of phases) t.phases[p] = (t.phases[p] || 0) + (r.phases[p] || 0);
+      return t;
+    },
+    { labs: 0, experiments: 0, phases: {} }
+  );
+  return (
+    <section>
+      <h2 className="dash-section-title">{title}</h2>
+      <div className="overflow-x-auto rounded-lg border border-gray-200">
+        <table className="w-full text-left users-table dash-table">
+          <thead>
+            <tr>
+              <th className="num">S. No</th>
+              <th>{firstColumn}</th>
+              <th>Labs</th>
+              <th className="num">Experiments</th>
+              {phases.map((p) => (
+                <th key={p || "none"} className="num">
+                  {phaseLabel(p)}
+                </th>
+              ))}
+              <th>Last hosting</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr
+                key={r.name}
+                className="clickable"
+                onClick={() => onPick(r.name)}
+                title={`Show the ${r.labs} labs of ${r.name}`}
+              >
+                <td className="num text-gray-500">{i + 1}</td>
+                <td className="font-semibold text-gray-800">{r.name}</td>
+                <td>
+                  <span className="flex flex-row items-center gap-3">
+                    <span className="num-cell">{r.labs}</span>
+                    <span
+                      className="dash-bar-track inline"
+                      title={`${r.labs} of ${totalLabs} labs (${Math.round((r.labs / totalLabs) * 100)}%)`}
+                    >
+                      <span className="dash-bar" style={{ width: `${(r.labs / maxLabs) * 100}%` }} />
+                    </span>
+                  </span>
+                </td>
+                <td className="num">{number(r.experiments)}</td>
+                {phases.map((p) => (
+                  <td key={p || "none"} className="num">
+                    {r.phases[p] ? r.phases[p] : <span className="text-gray-400">0</span>}
+                  </td>
+                ))}
+                <td className="text-gray-600 whitespace-nowrap">{formatDate(r.last)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td></td>
+              <td>Total</td>
+              <td>{totals.labs}</td>
+              <td className="num">{number(totals.experiments)}</td>
+              {phases.map((p) => (
+                <td key={p || "none"} className="num">
+                  {totals.phases[p] || 0}
+                </td>
+              ))}
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  );
+};
+
+export default DashboardPage;

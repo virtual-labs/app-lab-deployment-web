@@ -18,6 +18,8 @@ const NavBar = ({
   viewExpInfo,
   viewUsers,
   setViewUsers,
+  viewDashboard,
+  setViewDashboard,
 }) => {
   const { isAdmin, canDeploy } = useCurrentUser();
   const { deployLabList, setDeployLabList } = useDeployLabList();
@@ -172,6 +174,7 @@ const NavBar = ({
   });
 
   const pages = [
+    { key: "dashboard", label: "Dashboard" },
     { key: "search", label: "Lab Search" },
     canDeploy && { key: "deploy", label: `Deploy List (${deployLabList.length})` },
     { key: "hosting", label: "Hosting Info" },
@@ -180,6 +183,8 @@ const NavBar = ({
 
   const currentPage = viewExpInfo
     ? "experiments"
+    : viewDashboard
+    ? "dashboard"
     : viewUsers
     ? "users"
     : viewAnalytics
@@ -199,6 +204,7 @@ const NavBar = ({
     setShowDeployTab(key === "deploy");
     setViewAnalytics(key === "hosting");
     setViewUsers(key === "users");
+    setViewDashboard(key === "dashboard");
   };
 
   const logout = () => {

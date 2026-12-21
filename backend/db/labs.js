@@ -140,6 +140,21 @@ const recordHosting = async (hosting, db = { query }) => {
   return lab;
 };
 
+// Every hosted lab with what the Dashboard needs, plus how many times it has
+// been hosted (from the full history).
+const listDashboardLabs = async (db = { query }) => {
+  const { rows } = await db.query(
+    `select l.repo_name, l.repo_url, l.lab_name, l.lab_url, l.institute,
+            l.discipline, l.phase, l.experiment_count, l.live_tag,
+            l.hosted_on::text as hosted_on,
+            (select count(*)::int from hostings h where h.lab_id = l.id) as times_hosted
+       from labs l
+      where l.hosted_on is not null
+      order by lower(l.institute), lower(l.lab_name)`
+  );
+  return rows;
+};
+
 // A lab's hostings, newest first.
 const listHostingHistory = async (repoName, db = { query }) => {
   const { rows } = await db.query(
@@ -165,6 +180,7 @@ module.exports = {
   recordHosting,
   listHostedLabs,
   listHostingHistory,
+  listDashboardLabs,
   toSearchResult,
   escapeLike,
 };

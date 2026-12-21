@@ -9,6 +9,7 @@ const {
   recordHosting,
   listHostedLabs,
   toSearchResult,
+  listDashboardLabs,
 } = require("../db/labs");
 
 const githubRepoUrl = (repoName) =>
@@ -581,6 +582,26 @@ const getDeployedLabs = async (req, res) => {
   });
 };
 
+// Dashboard: every hosted lab, for the lab list and the summaries (which the
+// page works out itself: 300 or so rows are small enough to send at once).
+const getDashboard = async (req, res) => {
+  const rows = await listDashboardLabs();
+  const labs = rows.map((r) => ({
+    repoName: r.repo_name,
+    repoUrl: r.repo_url,
+    labName: r.lab_name,
+    labUrl: r.lab_url || "",
+    institute: r.institute || "",
+    domain: r.discipline || "",
+    phase: r.phase || "",
+    experiments: r.experiment_count,
+    liveTag: r.live_tag || "",
+    lastUpdated: r.hosted_on,
+    timesHosted: r.times_hosted,
+  }));
+  return res.status(StatusCodes.OK).json({ labs });
+};
+
 const getWorkflowList = async (req, res) => {
   const { access_token, repoName } = req.query;
   const octokit = new Octokit({
@@ -597,6 +618,7 @@ const getWorkflowList = async (req, res) => {
 
 module.exports = {
   getLabs,
+  getDashboard,
   getLabDescriptor,
   commitDescriptor,
   addLab,

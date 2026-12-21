@@ -21,6 +21,7 @@ import AnalyticsTable from "./components/AnalyticsTable";
 import { useParams } from "react-router-dom";
 import ExperimentTable from "./components/ExperimentTable";
 import UsersPage from "./components/UsersPage";
+import DashboardPage from "./components/dashboard/DashboardPage";
 import { CurrentUserProvider } from "./utils/useCurrentUser";
 
 function Main() {
@@ -32,6 +33,7 @@ function Main() {
   const [showDeployTab, setShowDeployTab] = useState(false);
   const [viewAnalytics, setViewAnalytics] = useState(false);
   const [viewUsers, setViewUsers] = useState(false);
+  const [viewDashboard, setViewDashboard] = useState(false);
   const [accessError, setAccessError] = useState("");
 
   const { labname } = useParams();
@@ -100,6 +102,8 @@ function Main() {
       }
       response = await response.json();
       setUserInfo({ ...(response.info || {}), role: response.role });
+      // Viewers cannot deploy, so they start on the Dashboard.
+      if (response.role === "viewer") setViewDashboard(true);
     }
     fetchData();
   }, []);
@@ -123,11 +127,15 @@ function Main() {
                 viewAnalytics={viewAnalytics}
                 setViewUsers={setViewUsers}
                 viewUsers={viewUsers}
+                setViewDashboard={setViewDashboard}
+                viewDashboard={viewDashboard}
                 viewExpInfo={viewExpInfo}
               />
             </div>
-            {!viewExpInfo && viewUsers && <UsersPage />}
+            {!viewExpInfo && viewDashboard && <DashboardPage />}
+            {!viewExpInfo && !viewDashboard && viewUsers && <UsersPage />}
             {!viewExpInfo &&
+              !viewDashboard &&
               !viewAnalytics &&
               !viewUsers &&
               (showDeployTab ? (
@@ -143,7 +151,7 @@ function Main() {
                   }}
                 />
               ))}
-            {!viewExpInfo && !viewUsers && viewAnalytics && <AnalyticsComponent />}
+            {!viewExpInfo && !viewDashboard && !viewUsers && viewAnalytics && <AnalyticsComponent />}
             {viewExpInfo && <ExperimentTable labName={labname} />}
           </div>
         </DescriptorTemplateProvider>
