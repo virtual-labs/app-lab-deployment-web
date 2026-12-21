@@ -75,8 +75,13 @@ function DashboardPage() {
 
   return (
     <div className="flex flex-1 flex-col overflow-auto" ref={scrollRef}>
-      <div className="flex flex-row flex-wrap items-end gap-4 px-5 pt-4">
-        <h1 className="text-2xl font-bold text-gray-800 pb-2 flex-1">Dashboard</h1>
+      <div className="flex flex-row flex-wrap items-end gap-4 px-6 pt-5 pb-1">
+        <div className="flex-1 min-w-[260px]">
+          <h1 className="page-h">Dashboard</h1>
+          <p className="page-sub">
+            Labs and experiments hosted on Virtual Labs. Select a phase card or a row to see its labs.
+          </p>
+        </div>
         <div className="dash-tabs" role="tablist">
           {[
             ["summary", "Summary"],
@@ -95,8 +100,8 @@ function DashboardPage() {
         </div>
       </div>
 
-      {error && <div className="mx-5 my-3 px-4 py-3 rounded-md bg-red-50 text-red-700">{error}</div>}
-      {loading && <div className="mx-5 my-6 text-gray-500">Loading the dashboard...</div>}
+      {error && <div className="vl-message error mx-6 my-3">{error}</div>}
+      {loading && <div className="mx-6 my-6 text-gray-500">Loading the dashboard...</div>}
 
       {!loading && !error && tab === "summary" && (
         <Summary labs={labs} phases={phases} showLabs={showLabs} />
@@ -122,7 +127,7 @@ const Summary = ({ labs, phases, showLabs }) => {
   const lastUpdated = labs.reduce((max, l) => (l.lastUpdated > max ? l.lastUpdated : max), "");
 
   return (
-    <div className="flex flex-col gap-6 px-5 pb-10 pt-3">
+    <div className="flex flex-col gap-6 px-6 pb-10 pt-4">
       <section className="dash-tiles" aria-label="Totals">
         <StatTile label="Labs hosted" value={number(labs.length)} />
         <StatTile label="Experiments" value={number(totalExperiments)} />
@@ -131,8 +136,12 @@ const Summary = ({ labs, phases, showLabs }) => {
         <StatTile label="Last hosting" value={formatDate(lastUpdated)} small />
       </section>
 
-      <section>
-        <h2 className="dash-section-title">By phase</h2>
+      <section className="vl-section">
+        <div className="vl-section-head">
+          <h2 className="vl-section-title">Labs by phase</h2>
+          <span className="vl-section-note">New phases appear here automatically</span>
+        </div>
+        <div className="vl-section-body">
         <div className="dash-phase-cards">
           {phases.map((phase) => {
             const inPhase = labs.filter((l) => l.phase === phase);
@@ -156,6 +165,7 @@ const Summary = ({ labs, phases, showLabs }) => {
               </button>
             );
           })}
+        </div>
         </div>
       </section>
 
@@ -198,9 +208,12 @@ const GroupTable = ({ title, firstColumn, rows, phases, totalLabs, onPick }) => 
     { labs: 0, experiments: 0, phases: {} }
   );
   return (
-    <section>
-      <h2 className="dash-section-title">{title}</h2>
-      <div className="overflow-x-auto rounded-lg border border-gray-200">
+    <section className="vl-section">
+      <div className="vl-section-head">
+        <h2 className="vl-section-title">{title}</h2>
+        <span className="vl-section-note">Select a row to see its labs</span>
+      </div>
+      <div className="vl-section-body flush overflow-x-auto">
         <table className="w-full text-left users-table dash-table">
           <thead>
             <tr>

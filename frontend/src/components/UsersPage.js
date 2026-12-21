@@ -130,85 +130,83 @@ function UsersPage() {
 
   return (
     <div className="flex flex-1 flex-col overflow-auto">
-      <h1 className="text-2xl font-bold text-gray-800 px-5 pt-4 pb-2">Users</h1>
-
-      <div className="flex flex-row flex-wrap gap-5 px-5 pb-5 pt-2">
-        <div className="panel p-4 pt-2 w-72 flex-shrink-0">
-          <h2 className="panel-title">Summary</h2>
-          <div className="space-y-3">
-            {[
-              ["Admins", counts.admin],
-              ["Deployers", counts.deployer],
-              ["Viewers", counts.viewer],
-              ["Access turned off", counts.off],
-            ].map(([label, value]) => (
-              <div key={label} className="flex justify-between items-center gap-3">
-                <span className="text-gray-600">{label}:</span>
-                <span className="font-semibold text-blue-600">{value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="panel p-3 pt-2 flex-1 min-w-0">
-          <h2 className="panel-title">Add a user</h2>
-          <form className="panel-inner p-3 flex flex-row flex-wrap items-end gap-3" onSubmit={addUser}>
-            <label className="flex flex-col gap-1 text-gray-700">
-              GitHub user name
-              <input
-                className="filter-input w-64"
-                placeholder="e.g. octocat"
-                value={login}
-                onChange={(e) => setLogin(e.target.value)}
-                autoComplete="off"
-                spellCheck="false"
-                required
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-gray-700">
-              Role
-              <select className="filter-input w-40" value={role} onChange={(e) => setRole(e.target.value)}>
-                <option value="viewer">Viewer</option>
-                <option value="deployer">Deployer</option>
-                <option value="admin">Admin</option>
-              </select>
-            </label>
-            <button className="users-primary-button" type="submit" disabled={busy === "add" || !login.trim()}>
-              {busy === "add" ? "Adding..." : "Add user"}
-            </button>
-            <p className="w-full text-sm text-gray-600">
-              {ROLE_LABELS[role]}: {ROLE_HELP[role]}.
-            </p>
-          </form>
-        </div>
+      <div className="flex flex-col gap-5 px-6 pt-5">
+      <div>
+        <h1 className="page-h">Users</h1>
+        <p className="page-sub">Who can use the Lab Deployment tool, and what each person can do.</p>
       </div>
 
+      <section className="dash-tiles" aria-label="Summary">
+        {[
+          ["Admins", counts.admin, "Manage users"],
+          ["Deployers", counts.deployer, "Add labs, deploy, revert"],
+          ["Viewers", counts.viewer, "Read only"],
+          ["Access turned off", counts.off, "Cannot sign in"],
+        ].map(([label, value, sub]) => (
+          <div key={label} className="dash-tile">
+            <span className="dash-tile-label">{label}</span>
+            <span className="dash-tile-value">{value}</span>
+            <span className="dash-tile-sub">{sub}</span>
+          </div>
+        ))}
+      </section>
+
+      <section className="vl-section">
+        <div className="vl-section-head">
+          <h2 className="vl-section-title">Add a user</h2>
+        </div>
+        <form className="vl-section-body flex flex-row flex-wrap items-end gap-3" onSubmit={addUser}>
+          <label className="flex flex-col gap-1 filter-label">
+            GitHub user name
+            <input
+              className="filter-input w-64"
+              placeholder="e.g. octocat"
+              value={login}
+              onChange={(e) => setLogin(e.target.value)}
+              autoComplete="off"
+              spellCheck="false"
+              required
+            />
+          </label>
+          <label className="flex flex-col gap-1 filter-label">
+            Role
+            <select className="filter-input w-40" value={role} onChange={(e) => setRole(e.target.value)}>
+              <option value="viewer">Viewer</option>
+              <option value="deployer">Deployer</option>
+              <option value="admin">Admin</option>
+            </select>
+          </label>
+          <button className="btn-p" type="submit" disabled={busy === "add" || !login.trim()}>
+            {busy === "add" ? "Adding..." : "Add user"}
+          </button>
+          <p className="w-full text-sm text-gray-600">
+            {ROLE_LABELS[role]}: {ROLE_HELP[role]}.
+          </p>
+        </form>
+      </section>
+
       {message && (
-        <div
-          role="status"
-          className={`mx-5 mb-4 px-4 py-3 rounded-md ${
-            message.type === "error" ? "bg-red-50 text-red-700" : "bg-green-50 text-green-800"
-          }`}
-        >
+        <div role="status" className={`vl-message ${message.type === "error" ? "error" : "ok"}`}>
           {message.text}
         </div>
       )}
-
-      <div className="mx-5 mb-3 flex flex-row items-center gap-3">
-        <input
-          type="search"
-          className="filter-input w-72"
-          placeholder="Search users"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          aria-label="Search users"
-        />
-        <span className="text-sm text-gray-500">
-          {shown.length} of {users.length} users
-        </span>
       </div>
 
-      <div className="mx-5 mb-8 overflow-x-auto rounded-lg border border-gray-200">
+      <section className="vl-section mx-6 mt-5 mb-10">
+        <div className="vl-section-head">
+          <h2 className="vl-section-title">
+            All users <span className="vl-section-note">({shown.length} of {users.length})</span>
+          </h2>
+          <input
+            type="search"
+            className="filter-input w-72"
+            placeholder="Search users"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search users"
+          />
+        </div>
+      <div className="vl-section-body flush overflow-x-auto">
         <table className="w-full text-left users-table">
           <thead>
             <tr>
@@ -306,6 +304,7 @@ function UsersPage() {
           </tbody>
         </table>
       </div>
+      </section>
     </div>
   );
 }

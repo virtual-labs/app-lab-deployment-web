@@ -50,7 +50,7 @@ const DeployTable = ({ data }) => {
         <span className="flex flex-row items-center justify-center">
           <ReactLoading
             type="spin"
-            color="#28bfa4"
+            color="#1C2B40"
             width={30}
             height={30}
             className="flex p-1"
@@ -134,7 +134,7 @@ const DeployTable = ({ data }) => {
   console.log(deployLabList);
   return (
     <div className="w-full h-full overflow-auto">
-      <table className="w-full border-collapse border border-gray-300">
+      <table className="deploy-table w-full border-collapse border border-gray-300">
         <thead>
           <tr className="bg-gray-200">
             <th className="py-2 px-4 border-r">

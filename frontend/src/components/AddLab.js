@@ -82,7 +82,7 @@ const AddLab = ({ setModal }) => {
   };
 
   return (
-    <div className="absolute top-0 left-0 w-full h-full bg-black bg-opacity-50 h-full z-50 flex items-center justify-center">
+    <div className="add-lab-modal absolute top-0 left-0 w-full h-full bg-black bg-opacity-50 h-full z-50 flex items-center justify-center">
       <div className="flex flex-col bg-gray-200 h-auto w-3/5 add-lab-container p-2">
         <div className="flex flex-row">
           <h2 className="flex-1 text-2xl text-gray-600 mt-0">Add Lab</h2>
@@ -112,7 +112,7 @@ const AddLab = ({ setModal }) => {
             <div className="flex items-center justify-center w-full">
               <ReactLoading
                 type="bars"
-                color="#28bfa4"
+                color="#1C2B40"
                 width={50}
                 className="flex"
               ></ReactLoading>
@@ -127,7 +127,7 @@ const AddLab = ({ setModal }) => {
                     {addLoading && (
                       <ReactLoading
                         type="spin"
-                        color="#28bfa4"
+                        color="#1C2B40"
                         width={40}
                         height={40}
                         className="flex p-1 mt-2"

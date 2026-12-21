@@ -39,7 +39,7 @@ const tableStyle = {
   },
   rows: {
     highlightOnHoverStyle: {
-      backgroundColor: "rgb(230, 244, 244)",
+      backgroundColor: "#F7F8FB",
       borderBottomColor: "#FFFFFF",
       borderRadius: "25px",
       outline: "1px solid #FFFFFF",

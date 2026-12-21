@@ -120,9 +120,18 @@ function DashboardLabs({ labs, phases, filters, setFilters, clearFilters, format
   );
 
   return (
-    <div className="flex flex-col px-5 pb-10 pt-3 gap-4">
-      <div className="panel p-3 flex flex-row flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-gray-700 flex-1 min-w-[220px]">
+    <div className="flex flex-col px-6 pb-10 pt-4 gap-5">
+      <section className="vl-section">
+      <div className="vl-section-head">
+        <h2 className="vl-section-title">Filters</h2>
+        {filtered && (
+          <button className="link-button" onClick={clearFilters}>
+            Clear filters
+          </button>
+        )}
+      </div>
+      <div className="vl-section-body flex flex-row flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 filter-label flex-1 min-w-[220px]">
           Search
           <input
             type="search"
@@ -132,7 +141,7 @@ function DashboardLabs({ labs, phases, filters, setFilters, clearFilters, format
             onChange={(e) => set({ search: e.target.value })}
           />
         </label>
-        <label className="flex flex-col gap-1 text-gray-700">
+        <label className="flex flex-col gap-1 filter-label">
           Institute
           <select className="filter-input" value={filters.institute} onChange={(e) => set({ institute: e.target.value })}>
             <option value="">All institutes</option>
@@ -141,7 +150,7 @@ function DashboardLabs({ labs, phases, filters, setFilters, clearFilters, format
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-gray-700">
+        <label className="flex flex-col gap-1 filter-label">
           Domain
           <select className="filter-input" value={filters.domain} onChange={(e) => set({ domain: e.target.value })}>
             <option value="">All domains</option>
@@ -150,7 +159,7 @@ function DashboardLabs({ labs, phases, filters, setFilters, clearFilters, format
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-gray-700">
+        <label className="flex flex-col gap-1 filter-label">
           Phase
           <select className="filter-input" value={filters.phase} onChange={(e) => set({ phase: e.target.value })}>
             <option value="">All phases</option>
@@ -159,26 +168,26 @@ function DashboardLabs({ labs, phases, filters, setFilters, clearFilters, format
             ))}
           </select>
         </label>
-        {filtered && (
-          <button className="link-button mb-2" onClick={clearFilters}>
-            Clear filters
-          </button>
-        )}
       </div>
+      </section>
 
-      <div className="flex flex-row flex-wrap items-center gap-3">
+      <section className="vl-section">
+      <div className="vl-section-head">
+        <h2 className="vl-section-title">Hosted labs</h2>
+        <button className="btn-p" onClick={() => downloadCsv(rows)} disabled={!rows.length}>
+          Download CSV
+        </button>
+      </div>
+      <div className="vl-section-body flush">
+      <div className="flex flex-row flex-wrap items-center gap-3 px-5 py-3">
         <span className="text-gray-700">
           <strong>{rows.length}</strong> {rows.length === 1 ? "lab" : "labs"},{" "}
           <strong>{experiments.toLocaleString("en-IN")}</strong> experiments
           {filtered && <span className="text-gray-500"> (filtered from {labs.length} labs)</span>}
         </span>
-        <span className="flex-1" />
-        <button className="users-secondary-button" onClick={() => downloadCsv(rows)} disabled={!rows.length}>
-          Download CSV
-        </button>
       </div>
 
-      <div className="rounded-lg border border-gray-200 overflow-hidden">
+      <div className="overflow-hidden">
         <DataTable
           columns={columns}
           data={rows}
@@ -190,14 +199,20 @@ function DashboardLabs({ labs, phases, filters, setFilters, clearFilters, format
           noDataComponent={<div className="p-6 text-gray-500">No labs match these filters.</div>}
         />
       </div>
+      </div>
+      </section>
     </div>
   );
 }
 
+// Portal table style: navy uppercase headings on grey, white rows.
 const tableStyles = {
-  headRow: { style: { minHeight: "52px", backgroundColor: "#F5F5F5" } },
-  headCells: { style: { color: "#202124", fontSize: "15px", fontWeight: 600 } },
-  cells: { style: { fontSize: "14px", paddingTop: "10px", paddingBottom: "10px" } },
+  headRow: { style: { minHeight: "46px", backgroundColor: "#F7F8FA", borderBottom: "2px solid #DDE3EB" } },
+  headCells: {
+    style: { color: "#1C2B40", fontSize: "11px", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase" },
+  },
+  rows: { style: { borderBottomColor: "#DDE3EB" } },
+  cells: { style: { color: "#1C2B40", fontSize: "14px", paddingTop: "10px", paddingBottom: "10px" } },
 };
 
 export default DashboardLabs;

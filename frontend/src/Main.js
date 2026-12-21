@@ -115,9 +115,9 @@ function Main() {
     <SearchListProvider>
       <LabListProvider>
         <DescriptorTemplateProvider>
-          <div className="flex flex-col h-screen w-screen overflow-hidden">
+          <div className="vl-app flex flex-col h-screen w-screen overflow-hidden">
             {modal && <AddLab setModal={setModal} />}
-            <div className="flex">
+            <div className="flex flex-col">
               <NavBar
                 setModal={setModal}
                 setShowDeployTab={setShowDeployTab}

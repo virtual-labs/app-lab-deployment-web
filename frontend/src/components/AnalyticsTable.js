@@ -12,7 +12,7 @@ const GITHUB_PREFIX = "https://github.com/virtual-labs/";
 // Columns as the API sends them ({ text, link }), with the kind of filter
 // and sorting each one needs.
 const COLUMNS = [
-  { key: "Institute", type: "string", width: "110px" },
+  { key: "Institute", type: "string", width: "130px" },
   { key: "Lab Name", type: "string", width: "230px" },
   { key: "Phase", type: "string", width: "110px" },
   { key: "Hosted URL", type: "link", width: "100px" },
@@ -195,30 +195,39 @@ function AnalyticsTable() {
   }, [rows]);
 
   return (
-    <div className="flex flex-col">
-      <h1 className="text-2xl font-bold text-gray-800 px-5 pt-4 pb-2">Hosting Info</h1>
-      <div className="flex flex-row flex-wrap gap-5 px-5 pb-5 pt-2">
-        <SummaryBlock rows={rows} total={allRows.length} filtered={filtered} />
-        <FilterBlock filters={filters} setFilters={setFilters} />
+    <div className="flex flex-col gap-5 px-6 pt-5 pb-10">
+      <div>
+        <h1 className="page-h">Hosting Info</h1>
+        <p className="page-sub">
+          The live version of every hosted lab. Numbers follow the filters.
+        </p>
       </div>
-      {error && <div className="mx-5 mb-3 text-red-600">{error}</div>}
-      <div className="atable-parent">
-        <DataTable
-          columns={columns}
-          data={data}
-          progressPending={pending}
-          customStyles={dashboardTableStyle}
-          pagination
-          paginationPerPage={25}
-          paginationRowsPerPageOptions={[10, 25, 50, 100]}
-          highlightOnHover
-          noDataComponent={
-            <div className="p-6 text-gray-500">
-              {filtered ? "No labs match these filters." : "No hosted labs yet."}
-            </div>
-          }
-        />
-      </div>
+      <SummaryBlock rows={rows} total={allRows.length} filtered={filtered} />
+      <FilterBlock filters={filters} setFilters={setFilters} />
+      {error && <div className="vl-message error">{error}</div>}
+      <section className="vl-section">
+        <div className="vl-section-head">
+          <h2 className="vl-section-title">Hosted labs</h2>
+          <span className="vl-section-note">Newest hosting first</span>
+        </div>
+        <div className="vl-section-body flush atable-parent">
+          <DataTable
+            columns={columns}
+            data={data}
+            progressPending={pending}
+            customStyles={dashboardTableStyle}
+            pagination
+            paginationPerPage={25}
+            paginationRowsPerPageOptions={[10, 25, 50, 100]}
+            highlightOnHover
+            noDataComponent={
+              <div className="p-6 text-gray-500">
+                {filtered ? "No labs match these filters." : "No hosted labs yet."}
+              </div>
+            }
+          />
+        </div>
+      </section>
     </div>
   );
 }
@@ -236,24 +245,22 @@ const SummaryBlock = ({ rows, total, filtered }) => {
   const reverted = rows.filter((row) => textOf(row, "Status") === "Reverted").length;
 
   const items = [
-    ["Labs hosted", filtered ? `${rows.length} of ${total}` : rows.length],
-    ["Hosted in last 30 days", last30],
-    ["Total experiments", experiments],
-    ["Live on a reverted version", reverted],
+    ["Labs hosted", rows.length, filtered ? `of ${total} labs, with these filters` : "Labs with a live version"],
+    ["Hosted in last 30 days", last30, "Labs hosted or re-hosted"],
+    ["Total experiments", experiments.toLocaleString("en-IN"), "In the labs shown"],
+    ["Live on a reverted version", reverted, "Rolled back to an earlier tag"],
   ];
 
   return (
-    <div className="panel p-4 pt-2 w-72 flex-shrink-0">
-      <h2 className="panel-title">Summary</h2>
-      <div className="space-y-3">
-        {items.map(([label, value]) => (
-          <div key={label} className="flex justify-between items-center gap-3">
-            <span className="text-gray-600">{label}:</span>
-            <span className="font-semibold text-blue-600">{value}</span>
-          </div>
-        ))}
-      </div>
-    </div>
+    <section className="dash-tiles" aria-label="Summary">
+      {items.map(([label, value, sub]) => (
+        <div key={label} className="dash-tile">
+          <span className="dash-tile-label">{label}</span>
+          <span className="dash-tile-value">{value}</span>
+          <span className="dash-tile-sub">{sub}</span>
+        </div>
+      ))}
+    </section>
   );
 };
 
@@ -264,18 +271,18 @@ const FilterBlock = ({ filters, setFilters }) => {
   const active = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS);
 
   return (
-    <div className="panel p-3 pt-2 flex-1 min-w-0">
-      <div className="flex flex-row items-center">
-        <h2 className="panel-title flex-1">Filters</h2>
+    <section className="vl-section">
+      <div className="vl-section-head">
+        <h2 className="vl-section-title">Filters</h2>
         {active && (
-          <button className="link-button mb-2" onClick={() => setFilters(EMPTY_FILTERS)}>
+          <button className="link-button" onClick={() => setFilters(EMPTY_FILTERS)}>
             Clear filters
           </button>
         )}
       </div>
-      <div className="flex flex-row flex-wrap gap-3">
+      <div className="vl-section-body flex flex-row flex-wrap gap-3">
         <div className="panel-inner p-3 flex flex-col gap-2">
-          <label className="text-gray-700">Date</label>
+          <label className="filter-label">Date</label>
           <div className="flex flex-row flex-wrap items-center gap-2">
             <select
               className="filter-input"
@@ -311,7 +318,7 @@ const FilterBlock = ({ filters, setFilters }) => {
         </div>
 
         <div className="panel-inner p-3 flex flex-col gap-2">
-          <label className="text-gray-700">Experiments</label>
+          <label className="filter-label">Experiments</label>
           <div className="flex flex-row items-center gap-2">
             <input
               type="number"
@@ -336,7 +343,7 @@ const FilterBlock = ({ filters, setFilters }) => {
         </div>
 
         <div className="panel-inner p-3 flex flex-col gap-2 flex-1 min-w-[260px]">
-          <label className="text-gray-700">Search</label>
+          <label className="filter-label">Search</label>
           <div className="flex flex-row items-center gap-2">
             <select
               className="filter-input"
@@ -362,28 +369,37 @@ const FilterBlock = ({ filters, setFilters }) => {
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 };
 
+// Portal table style: navy uppercase headings on grey, white rows.
 const dashboardTableStyle = {
   ...tableStyle,
   headRow: {
     style: {
-      minHeight: "64px",
-      border: "none",
-      backgroundColor: "#F5F5F5",
+      minHeight: "52px",
+      backgroundColor: "#F7F8FA",
+      borderBottom: "2px solid #DDE3EB",
     },
   },
   headCells: {
     style: {
-      color: "#202124",
-      fontSize: "15px",
+      color: "#1C2B40",
+      fontSize: "11px",
+      fontWeight: 700,
+      letterSpacing: "0.05em",
+      textTransform: "uppercase",
       whiteSpace: "normal",
     },
   },
+  rows: {
+    style: { borderBottomColor: "#DDE3EB" },
+    highlightOnHoverStyle: { backgroundColor: "#F7F8FB", outline: "none" },
+  },
   cells: {
     style: {
+      color: "#1C2B40",
       fontSize: "14px",
       paddingTop: "10px",
       paddingBottom: "10px",

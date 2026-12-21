@@ -137,7 +137,7 @@ const ResultBox = ({ result, setPresent, present, inList }) => {
               <ReactLoading
                 className="flex ml-1"
                 type="bars"
-                color="#28bfa4"
+                color="#1C2B40"
                 height={20}
                 width={20}
               />

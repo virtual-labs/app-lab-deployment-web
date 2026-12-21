@@ -110,7 +110,7 @@ const ResultViewBox = ({ present, json, loading, setLoading }) => {
         <div className="absolute top-0 left-0 w-full h-full bg-black bg-opacity-50  h-full z-50 items-center justify-center">
           <ReactLoading
             type="bars"
-            color="#28bfa4"
+            color="#1C2B40"
             width={100}
             className="m-auto"
           />

@@ -193,11 +193,6 @@ const NavBar = ({
     ? "deploy"
     : "search";
 
-  const currentLabel =
-    currentPage === "experiments"
-      ? "Experiments"
-      : (pages.find((p) => p.key === currentPage) || pages[0]).label;
-
   const goTo = (key) => {
     if (isDeploying && key !== currentPage) return;
     if (viewExpInfo) navigate("/dashboard");
@@ -215,63 +210,69 @@ const NavBar = ({
     }
   };
 
+  const login = userInfo?.login || "";
+  const roleName = ROLE_LABELS[userInfo?.role] || "";
+
   return (
-    <div className="navbar-no-shadow-container w-nav">
-      <div className="navbar-wrapper h-14">
-        <img src={NavImg} loading="lazy" width="80" af-el="nav-img" alt="" />
-        <div af-el="nav-title" className="text-block">
-          Lab Deployment
+    <>
+      <header className="vl-topbar">
+        <div className="vl-logo-box">
+          <img src={NavImg} alt="Virtual Labs" />
         </div>
-        <div className="flex flex-1 flex-row items-center justify-end gap-3">
+        <div className="vl-title-block">
+          <div className="vl-title">Virtual Labs — Lab Deployment</div>
+          <div className="vl-subtitle">
+            {login ? `Signed in as ${login}` : "Signing in..."}
+            {roleName && <>&nbsp;&nbsp;|&nbsp;&nbsp;Role: {roleName}</>}
+          </div>
+        </div>
+        <div className="vl-top-actions">
           {currentPage === "deploy" && deployLabList.length > 0 && (
-            <button
-              className="nav-action-button"
-              onClick={deployLabs}
-              disabled={isDeploying}
-            >
+            <button className="btn-p" onClick={deployLabs} disabled={isDeploying}>
+              <RocketIcon />
               {isDeploying ? "Deploying " : "Deploy "}
               {deployLabList.length} lab{deployLabList.length > 1 ? "s" : ""}
             </button>
           )}
           {canDeploy && (
-          <button
-            className="nav-round-button"
-            onClick={() => setModal(true)}
-            title="Add a lab"
-            aria-label="Add a lab"
-          >
-            <PlusIcon />
-          </button>
+            <button className="btn-ghost" onClick={() => setModal(true)}>
+              <PlusIcon />
+              Add lab
+            </button>
           )}
-          {canDeploy && (
-          <button
-            className="nav-round-button relative"
-            onClick={() => goTo(currentPage === "deploy" ? "search" : "deploy")}
-            title={
-              currentPage === "deploy"
-                ? "Back to Lab Search"
-                : `Deploy list (${deployLabList.length})`
-            }
-            aria-label="Deploy list"
-            disabled={isDeploying && currentPage !== "deploy"}
-          >
-            <RocketIcon />
-            {deployLabList.length > 0 && (
-              <span className="nav-count-badge">{deployLabList.length}</span>
-            )}
-          </button>
-          )}
-          <PageMenu
-            pages={pages}
-            currentPage={currentPage}
-            currentLabel={currentLabel}
-            goTo={goTo}
-            locked={isDeploying}
-          />
           <ProfileMenu user={userInfo} onLogout={logout} />
         </div>
-      </div>
-    </div>
+      </header>
+      <nav className="vl-tabs-strip" aria-label="Pages">
+        <div className="vl-tabs-row" role="tablist">
+          {pages.map((p) => (
+            <button
+              key={p.key}
+              role="tab"
+              aria-selected={p.key === currentPage}
+              className={`vl-tab ${p.key === currentPage ? "on" : ""}`}
+              disabled={isDeploying && p.key !== currentPage}
+              title={
+                isDeploying && p.key !== currentPage
+                  ? "A deployment is running: other pages open when it finishes"
+                  : undefined
+              }
+              onClick={() => goTo(p.key)}
+            >
+              {p.label}
+            </button>
+          ))}
+          {currentPage === "experiments" && (
+            <span className="vl-tab on" role="tab" aria-selected="true">
+              Experiments
+            </span>
+          )}
+          {isDeploying && (
+            <span className="vl-tabs-note">Deployment in progress</span>
+          )}
+        </div>
+      </nav>
+    </>
   );
 };
 
@@ -294,49 +295,6 @@ const useOutsideClose = (open, setOpen) => {
     };
   }, [open, setOpen]);
   return ref;
-};
-
-const PageMenu = ({ pages, currentPage, currentLabel, goTo, locked }) => {
-  const [open, setOpen] = React.useState(false);
-  const ref = useOutsideClose(open, setOpen);
-  return (
-    <div className="relative" ref={ref}>
-      <button
-        className="nav-page-label"
-        onClick={() => setOpen(!open)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-      >
-        {currentLabel}
-        <ChevronIcon />
-      </button>
-      {open && (
-        <div className="nav-dropdown nav-page-dropdown" role="menu">
-          {pages.map((p) => (
-            <button
-              key={p.key}
-              role="menuitem"
-              className={`nav-menu-item ${
-                p.key === currentPage ? "selected" : ""
-              }`}
-              disabled={locked && p.key !== currentPage}
-              onClick={() => {
-                goTo(p.key);
-                setOpen(false);
-              }}
-            >
-              {p.label}
-            </button>
-          ))}
-          {locked && (
-            <div className="nav-menu-note">
-              Deployment in progress: other pages open when it finishes.
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
 };
 
 const ProfileMenu = ({ user, onLogout }) => {
@@ -386,22 +344,16 @@ const ProfileMenu = ({ user, onLogout }) => {
 };
 
 const PlusIcon = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
     <path d="M12 5v14M5 12h14" />
   </svg>
 );
 
 const RocketIcon = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" />
     <path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z" />
     <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
-  </svg>
-);
-
-const ChevronIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="ml-2">
-    <path d="M6 9l6 6 6-6" />
   </svg>
 );
 
