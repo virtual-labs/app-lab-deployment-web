@@ -5,3 +5,6 @@ backend/secrets/
 backend/import-report.json
 .vercel
 node_modules
+
+.vercel
+.env*
