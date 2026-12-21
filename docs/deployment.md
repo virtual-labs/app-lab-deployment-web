@@ -67,20 +67,43 @@ at an empty PostgreSQL database (CI starts one); otherwise they are skipped.
 
 ## Importing the Google Sheet
 
-Needs the existing `backend/secrets/spreadsheet.js` and
-`backend/secrets/service-account-secret.json`, plus `MIGRATION_DATABASE_URL`.
+The import reads two tabs and writes two tables:
+
+| Tab | Table | What goes in |
+|---|---|---|
+| `GA4 Lab List` (title in row 1, headings in row 2) | `labs` | one row per lab: college, lab name and link, discipline, repo, descriptor, phase, number of experiments |
+| `AWS Hosted Labs` (headings in row 1) | `hostings` | every hosting row, the full history |
+
+Each lab's live version (current tag, previous tag, hosting date, requester,
+status) comes from its latest row in `AWS Hosted Labs`. Only labs in
+`GA4 Lab List` are imported: hosting rows for any other repo (test labs such
+as `lab-temp-iiith`) are skipped and listed in the report. From then on the app
+updates `labs` and adds a `hostings` row for each hosting or revert.
+
+The easiest route needs no Google setup. In Google Sheets choose
+File > Download > Microsoft Excel (.xlsx), save it in `backend/secrets/`
+(git-ignored and left out of Vercel uploads), then:
 
 ```bash
 cd backend
+npm install                      # once, for exceljs
 npm run migrate
-npm run import:sheets -- --dry-run                 # report only
-GITHUB_TOKEN=... npm run import:sheets -- --dry-run --check-github
-npm run import:sheets                              # write
+npm run import:sheets -- --xlsx secrets/lab-deployment-export.xlsx --dry-run
+npm run import:sheets -- --xlsx secrets/lab-deployment-export.xlsx
 ```
 
-Read `backend/import-report.json`: fix listed problems in the sheet and run
-again. The import updates rather than duplicates, so it can run any number of
-times; run it one last time just before switching over.
+Do not export as CSV: a CSV loses the links, and the repo link is how each
+row is matched to its lab.
+
+Reading the sheet through the Google API also works: leave out `--xlsx` and
+provide `backend/secrets/service-account-secret.json` (shared on the sheet).
+`SPREADSHEET_ID`, `SPREADSHEET_RANGE` and `SPREADSHEET_HOSTING_RANGE` in
+`.env` override the defaults. Add `--check-github` (with `GITHUB_TOKEN`) to
+compare live tags with GitHub.
+
+Read `backend/import-report.json` for problems. Running it again updates labs
+and replaces the imported history; hostings recorded by the app are kept. Run
+it one last time just before switching over.
 
 ## Vercel Hobby plan notes
 

@@ -14,6 +14,7 @@ const link = (url, text) => ({
   userEnteredValue: { formulaValue: `=HYPERLINK("${url}", "${text}")` },
   formattedValue: text,
 });
+const linkedText = (url, text) => ({ hyperlink: url, ...str(text) });
 const num = (n) => ({ userEnteredValue: { numberValue: n }, formattedValue: String(n) });
 const empty = () => ({});
 
@@ -39,18 +40,39 @@ test("parses month/day/year, day/month/year when unambiguous, and ISO dates", ()
   assert.equal(parseSheetDate(""), null);
 });
 
+// "GA4 Lab List": title row, heading row, then data from row 3.
+const labRow = (n, college, lab, repo, { phase = "2", count = 8 } = {}) => ({
+  values: [
+    num(n),
+    college ? str(college) : empty(),
+    linkedText(`https://${lab.toLowerCase().replace(/ /g, "")}.vlabs.ac.in`, lab),
+    str("CSE"),
+    repo ? linkedText(`https://github.com/virtual-labs/${repo}`, "Repo Link") : empty(),
+    repo ? linkedText(`https://github.com/virtual-labs/${repo}/blob/master/lab-descriptor.json`, "Lab Descriptor Link") : empty(),
+    str(phase),
+    num(count),
+    str("S3"),
+    str("Yes"),
+  ],
+});
+
 const labListRows = [
-  { values: [str("No."), str("College Name"), str("Lab"), str("Discipline"), str("Repo"), str("Descriptor")] },
-  { values: [num(1), str("IIT Delhi"), link("https://vlab/a", "Lab A"), str("CSE"), link("https://github.com/virtual-labs/lab-a", "Repo Link"), link("https://github.com/virtual-labs/lab-a/blob/main/lab-descriptor.json", "Lab Descriptor Link")] },
-  { values: [num(2), empty(), link("https://vlab/b", "Lab B"), str("ECE"), link("https://github.com/virtual-labs/lab-b/", "Repo Link"), link("https://d/b", "Lab Descriptor Link")] },
-  { values: [num(3), str("IIT Kanpur"), link("https://vlab/c", "Lab C"), str("Civil"), empty(), empty()] },
-  { values: [num(4), empty(), link("https://vlab/a2", "Lab A again"), str("CSE"), link("https://github.com/virtual-labs/LAB-A", "Repo Link"), empty()] },
+  { values: [str("Lab Info"), str("Lab Info"), str("Lab Info"), empty(), empty(), empty()] },
+  { values: [empty(), str("College Name"), str("Lab Name "), str("Discipline Name"), str("Repo"), str("Lab Descriptor Link"), str("Phase No"), str("No of Experiments ")] },
+  labRow(1, "IIT Delhi", "Lab A", "lab-a", { phase: "3-ext", count: 10 }),
+  labRow(2, "", "Lab B", "lab-b/"),
+  labRow(3, "IIT Kanpur", "Lab C", null),
+  labRow(4, "", "Lab A again", "LAB-A"),
 ];
 
-test("fills blank institutes from the row above and skips the header", () => {
+test("skips the title and heading rows and fills blank colleges from above", () => {
   const { labs } = parseLabList(labListRows);
   assert.equal(labs.length, 2);
   assert.equal(labs[0].institute, "IIT Delhi");
+  assert.equal(labs[0].phase, "3-ext");
+  assert.equal(labs[0].experimentCount, 10);
+  assert.equal(labs[0].labUrl, "https://laba.vlabs.ac.in");
+  assert.equal(labs[0].sheetRowNumber, 3);
   assert.equal(labs[1].institute, "IIT Delhi");
   assert.equal(labs[1].repoName, "lab-b");
   assert.equal(labs[1].repoUrl, "https://github.com/virtual-labs/lab-b");
@@ -59,69 +81,106 @@ test("fills blank institutes from the row above and skips the header", () => {
 test("reports labs with no repo link and duplicate repos", () => {
   const { problems } = parseLabList(labListRows);
   assert.equal(problems.length, 2);
-  assert.match(problems[0].issue, /no repository link/);
-  assert.match(problems[1].issue, /duplicate of row 2/);
+  assert.match(problems[0].issue, /no GitHub repository link/);
+  assert.match(problems[1].issue, /duplicate of row 3/);
 });
 
-const hostingRow = (repo, { date = "1/15/2025", tag = "v1.0.1", prev = "v1.0.0", status = "Approved", req = "1/10/2025" } = {}) => ({
+// "AWS Hosted Labs": heading in row 1, one row per hosting.
+const hostingRow = (repo, { date = "1/15/2025", tag = "v1.0.1", prev = "v1.0.0", status = "Approved", req = "1/10/2025", name } = {}) => ({
   values: [
-    empty(),
     str("IIT Delhi"),
-    link(`https://github.com/virtual-labs/${repo}`, repo.toUpperCase()),
-    str("Phase-III"),
-    link(`https://vlab/${repo}`, "Hosted"),
-    str("ok"),
+    link(`https://github.com/virtual-labs/${repo}`, name || repo.toUpperCase()),
+    str("3-ext"),
+    link(`https://${repo}.vlabs.ac.in`, "Hosted"),
+    str("AWS S3"),
     num(8),
     str(req),
     str(date),
     link(`https://github.com/virtual-labs/${repo}/releases/tag/${tag}`, tag),
     link(`https://github.com/virtual-labs/${repo}/releases/tag/${prev}`, prev),
-    link("https://github.com/virtual-labs/engineers-forum/issues/1", "Link"),
-    str("Requester Name"),
+    linkedText("https://github.com/virtual-labs/engineers-forum/issues/1#issuecomment-2", "Link"),
+    str(" requester1 "),
     str(status),
   ],
 });
+const heading = { values: [str("Institute Name"), str("Lab Name"), str("Phase")] };
 
-test("keeps the last hosting row per repo as the live version", () => {
-  const rows = [
-    { values: [str("S.No.")] },
-    { values: [str("")] },
+test("keeps every hosting row as history", () => {
+  const { history, problems } = parseHostingRows([
+    heading,
     hostingRow("lab-a", { tag: "v1.0.1" }),
+    {},
     hostingRow("lab-a", { tag: "v1.0.2", prev: "v1.0.1", date: "2/1/2025" }),
-  ];
-  const { latest, problems } = parseHostingRows(rows);
+  ]);
   assert.equal(problems.length, 0);
-  const a = latest.get("lab-a");
-  assert.equal(a.liveTag, "v1.0.2");
-  assert.equal(a.previousTag, "v1.0.1");
-  assert.equal(a.hostedOn, "2025-02-01");
-  assert.equal(a.hostingRequestDate, "2025-01-10");
-  assert.equal(a.experimentCount, 8);
-  assert.equal(a.labUrl, "https://vlab/lab-a");
-  assert.equal(a.hostingRequestUrl, "https://github.com/virtual-labs/engineers-forum/issues/1");
-  assert.equal(a.hostingRequester, "Requester Name");
+  assert.equal(history.length, 2);
+  const [first, second] = history;
+  assert.equal(first.sheetRow, 2);
+  assert.equal(second.sheetRow, 4);
+  assert.equal(second.currentTag, "v1.0.2");
+  assert.equal(second.previousTag, "v1.0.1");
+  assert.equal(second.hostedOn, "2025-02-01");
+  assert.equal(second.hostingRequestDate, "2025-01-10");
+  assert.equal(second.experimentCount, 8);
+  assert.equal(second.hostedUrl, "https://lab-a.vlabs.ac.in");
+  assert.equal(second.hostingRequestUrl, "https://github.com/virtual-labs/engineers-forum/issues/1#issuecomment-2");
+  assert.equal(second.requester, "requester1");
 });
 
 test("reports unreadable dates and rows not linked to GitHub", () => {
-  const rows = [
-    {},
-    {},
+  const { history, problems } = parseHostingRows([
+    heading,
     hostingRow("lab-a", { date: "next week" }),
-    { values: [empty(), str("X"), str("Unlinked lab"), str("P")] },
-  ];
-  const { problems } = parseHostingRows(rows);
-  assert.equal(problems.length, 2);
+    { values: [str("X"), str("Unlinked lab"), str("2")] },
+  ]);
+  assert.equal(history.length, 2);
+  assert.equal(problems.length, 3);
   assert.match(problems[0].issue, /unreadable hosting date/);
-  assert.match(problems[1].issue, /not linked to a GitHub repository/);
+  assert.match(problems[1].issue, /not linked to a GitHub repo/);
+  assert.match(problems[2].issue, /unreadable hosting date/);
 });
 
-test("merges hosting into listed labs and adds hosted labs missing from the list", () => {
+test("the latest hosting by date becomes the live version", () => {
   const { labs } = parseLabList(labListRows);
-  const { latest } = parseHostingRows([{}, {}, hostingRow("lab-a"), hostingRow("lab-z")]);
-  const { rows, problems } = mergeForImport(labs, latest);
-  assert.equal(rows.length, 3);
-  assert.equal(rows.find((r) => r.repoName === "lab-a").liveTag, "v1.0.1");
-  assert.equal(rows.find((r) => r.repoName === "lab-b").liveTag, undefined);
-  assert.equal(problems.length, 1);
-  assert.match(problems[0].issue, /missing from the lab list/);
+  const { history } = parseHostingRows([
+    heading,
+    hostingRow("lab-a", { tag: "v1.0.2", date: "3/1/2025" }),
+    hostingRow("lab-a", { tag: "v1.0.1", date: "2/1/2025" }),
+    hostingRow("lab-z"),
+  ]);
+  const merged = mergeForImport(labs, history);
+  assert.equal(merged.rows.length, 2);
+  const a = merged.rows.find((r) => r.repoName === "lab-a");
+  assert.equal(a.liveTag, "v1.0.2");
+  assert.equal(a.hostedOn, "2025-03-01");
+  assert.equal(a.phase, "3-ext");
+  assert.equal(merged.rows.find((r) => r.repoName === "lab-b").liveTag, undefined);
+});
+
+test("skips labs that are not in the lab list, with their history", () => {
+  const { labs } = parseLabList(labListRows);
+  const { history } = parseHostingRows([
+    heading,
+    hostingRow("lab-a"),
+    hostingRow("lab-temp-iiith"),
+    hostingRow("lab-temp-iiith", { tag: "v1.0.2" }),
+  ]);
+  const merged = mergeForImport(labs, history);
+  assert.equal(merged.rows.some((r) => r.repoName === "lab-temp-iiith"), false);
+  assert.deepEqual(merged.history.map((h) => h.repoName), ["lab-a"]);
+  assert.equal(merged.problems.length, 1);
+  assert.equal(merged.problems[0].repo, "lab-temp-iiith");
+  assert.deepEqual(merged.problems[0].rows, [3, 4]);
+  assert.match(merged.problems[0].issue, /not in the lab list; 2 hosting row\(s\) skipped/);
+});
+
+test("matches a hosting row without a repo link by its lab name", () => {
+  const { labs } = parseLabList(labListRows);
+  const { history } = parseHostingRows([
+    heading,
+    { values: [str("IIT Delhi"), str("Lab B"), str("2"), empty(), empty(), num(3), str("1/1/2025"), str("1/2/2025"), str("v0.1.0")] },
+  ]);
+  const merged = mergeForImport(labs, history);
+  assert.equal(merged.history[0].repoName, "lab-b");
+  assert.equal(merged.rows.find((r) => r.repoName === "lab-b").liveTag, "v0.1.0");
 });

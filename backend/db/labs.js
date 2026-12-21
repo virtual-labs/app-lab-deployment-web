@@ -110,7 +110,44 @@ const recordHosting = async (hosting, db = { query }) => {
       APP_TIMEZONE,
     ]
   );
-  return rows[0];
+  const lab = rows[0];
+  await db.query(
+    `insert into hostings (lab_id, repo_name, institute, lab_name, phase,
+       hosted_url, remarks, experiment_count, hosting_request_date, hosted_on,
+       current_tag, previous_tag, hosting_request_url, requester, hosted_by,
+       status, source)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+             $15, $16, 'app')`,
+    [
+      lab.id,
+      lab.repo_name,
+      lab.institute,
+      lab.lab_name,
+      lab.phase,
+      lab.lab_url,
+      lab.remarks,
+      lab.experiment_count,
+      lab.hosting_request_date,
+      lab.hosted_on,
+      lab.live_tag,
+      lab.previous_tag,
+      lab.hosting_request_url,
+      lab.hosting_requester,
+      lab.hosted_by,
+      lab.hosting_status,
+    ]
+  );
+  return lab;
+};
+
+// A lab's hostings, newest first.
+const listHostingHistory = async (repoName, db = { query }) => {
+  const { rows } = await db.query(
+    `select * from hostings where lower(repo_name) = lower($1)
+      order by hosted_on desc nulls last, id desc`,
+    [repoName]
+  );
+  return rows;
 };
 
 const listHostedLabs = async (db = { query }) => {
@@ -127,6 +164,7 @@ module.exports = {
   upsertLab,
   recordHosting,
   listHostedLabs,
+  listHostingHistory,
   toSearchResult,
   escapeLike,
 };

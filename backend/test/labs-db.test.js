@@ -30,7 +30,7 @@ test.before(async () => {
   const { getPool } = require("../db/pool");
   const { migrate } = require("../db/migrate");
   pool = getPool();
-  await pool.query("drop table if exists labs, schema_migrations");
+  await pool.query("drop table if exists hostings, labs, schema_migrations");
   await migrate(pool, { log: () => {} });
   controllers = require("../controllers/lab");
 });
@@ -146,19 +146,47 @@ test("a revert sets the previous tag live and marks it Reverted", { skip }, asyn
   assert.equal(rows[0].repo_url, "https://github.com/virtual-labs/ds-iitd");
 });
 
-test("the sheet import writes rows and is safe to rerun", { skip }, async () => {
+test("each hosting and revert is added to the history", { skip }, async () => {
+  const { listHostingHistory } = require("../db/labs");
+  const history = await listHostingHistory("ds-iitd");
+  assert.deepEqual(
+    history.map((h) => [h.current_tag, h.status, h.source]),
+    [
+      ["v1.0.4", "Reverted", "app"],
+      ["v1.0.5", "Approved", "app"],
+    ]
+  );
+  assert.equal(history[1].hosted_by, "deployer1");
+});
+
+test("the sheet import writes labs and history, and is safe to rerun", { skip }, async () => {
   const { writeImport } = require("../scripts/lib/sheet-import");
-  const rows = [
-    { repoName: "imp-lab", repoUrl: "https://github.com/virtual-labs/imp-lab", institute: "IIT B", labName: "Imported", sheetRowNumber: 2, liveTag: "v2.0.0", hostedOn: "2025-02-01", hostingStatus: "Approved", experimentCount: 5 },
-  ];
+  const merged = {
+    rows: [
+      { repoName: "imp-lab", repoUrl: "https://github.com/virtual-labs/imp-lab", institute: "IIT B", labName: "Imported", sheetRowNumber: 3, liveTag: "v2.0.1", previousTag: "v2.0.0", hostedOn: "2025-03-01", hostingStatus: "Approved", experimentCount: 5 },
+    ],
+    history: [
+      { sheetRow: 2, repoName: "imp-lab", labName: "Imported", hostedOn: "2025-02-01", currentTag: "v2.0.0", status: "Approved" },
+      { sheetRow: 3, repoName: "imp-lab", labName: "Imported", hostedOn: "2025-03-01", currentTag: "v2.0.1", previousTag: "v2.0.0", status: "Approved" },
+      { sheetRow: 4, repoName: null, labName: "Unknown lab", hostedOn: "2025-03-02", currentTag: "v0.1.0", status: "Approved" },
+    ],
+  };
   const client = await pool.connect();
   try {
-    await writeImport(client, rows);
-    await writeImport(client, rows);
+    await writeImport(client, merged);
+    await writeImport(client, merged);
   } finally {
     client.release();
   }
   const { rows: found } = await pool.query("select * from labs where repo_name = 'imp-lab'");
   assert.equal(found.length, 1);
-  assert.equal(found[0].hosted_on, "2025-02-01");
+  assert.equal(found[0].hosted_on, "2025-03-01");
+  const { rows: history } = await pool.query(
+    "select lab_id, current_tag from hostings where source = 'sheet' order by sheet_row"
+  );
+  assert.equal(history.length, 3);
+  assert.equal(history[0].lab_id, found[0].id);
+  assert.equal(history[2].lab_id, null);
+  const { rows: fromApp } = await pool.query("select count(*)::int as n from hostings where source = 'app'");
+  assert.equal(fromApp[0].n, 2);
 });

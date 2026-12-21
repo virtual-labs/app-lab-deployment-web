@@ -31,7 +31,9 @@
     "yamljs": "^0.3.0"
   },
   "devDependencies": {
+    "exceljs": "^4.4.0",
     "googleapis": "^129.0.0",
+    "jszip": "^3.10.2",
     "nodemon": "^2.0.22"
   },
   "engines": {
