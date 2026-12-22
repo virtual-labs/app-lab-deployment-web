@@ -218,7 +218,7 @@ const GroupTable = ({ title, firstColumn, rows, phases, totalLabs, onPick }) => 
           <thead>
             <tr>
               <th className="num">S. No</th>
-              <th>{firstColumn}</th>
+              <th className="name">{firstColumn}</th>
               <th>Labs</th>
               <th className="num">Experiments</th>
               {phases.map((p) => (
@@ -238,9 +238,9 @@ const GroupTable = ({ title, firstColumn, rows, phases, totalLabs, onPick }) => 
                 title={`Show the ${r.labs} labs of ${r.name}`}
               >
                 <td className="num text-gray-500">{i + 1}</td>
-                <td className="font-semibold text-gray-800">{r.name}</td>
+                <td className="name font-semibold text-gray-800">{r.name}</td>
                 <td>
-                  <span className="flex flex-row items-center gap-3">
+                  <span className="flex flex-row items-center justify-center gap-3">
                     <span className="num-cell">{r.labs}</span>
                     <span
                       className="dash-bar-track inline"
@@ -263,7 +263,7 @@ const GroupTable = ({ title, firstColumn, rows, phases, totalLabs, onPick }) => 
           <tfoot>
             <tr>
               <td></td>
-              <td>Total</td>
+              <td className="name">Total</td>
               <td>{totals.labs}</td>
               <td className="num">{number(totals.experiments)}</td>
               {phases.map((p) => (

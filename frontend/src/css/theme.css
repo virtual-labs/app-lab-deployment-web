@@ -942,15 +942,27 @@ body,
   background-color: var(--vl-navy);
 }
 
+/* Summary tables: headings and figures centred in their columns, as on the
+   portal; only the institute or domain name is left-aligned. */
+.dash-table th,
+.dash-table td {
+  text-align: center;
+}
+
+.dash-table th.name,
+.dash-table td.name {
+  text-align: left;
+}
+
 .dash-table .num,
 .dash-table .num-cell {
-  text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
 .dash-table .num-cell {
   display: inline-block;
   min-width: 2.2em;
+  text-align: right;
 }
 
 .dash-table tr.clickable {
