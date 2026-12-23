@@ -15,9 +15,9 @@ const csvCell = (value) => {
 };
 
 const downloadCsv = (rows) => {
-  const header = ["S. No", "Lab", "Institute", "Domain", "Phase", "Experiments", "Last updated", "Current version", "Times hosted", "Lab URL", "Repository"];
+  const header = ["S. No", "Lab", "Institute", "Domain", "Phase", "Experiments", "First hosted", "Last updated", "Current version", "Times hosted", "Lab URL", "Repository"];
   const lines = rows.map((l, i) =>
-    [i + 1, l.labName, l.institute, l.domain, phaseLabel(l.phase), l.experiments, l.lastUpdated, l.liveTag, l.timesHosted, l.labUrl, l.repoUrl]
+    [i + 1, l.labName, l.institute, l.domain, phaseLabel(l.phase), l.experiments, l.firstHosted, l.lastUpdated, l.liveTag, l.timesHosted, l.labUrl, l.repoUrl]
       .map(csvCell)
       .join(",")
   );
@@ -94,6 +94,14 @@ function DashboardLabs({ labs, phases, filters, setFilters, clearFilters, format
             {r.experiments}
           </Link>
         ),
+      },
+      {
+        name: "First hosted",
+        selector: (r) => r.firstHosted,
+        sortable: true,
+        width: "150px",
+        cell: (r) =>
+          r.firstHosted ? formatDate(r.firstHosted) : <span className="text-gray-400">Not recorded</span>,
       },
       {
         name: "Last updated",

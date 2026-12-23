@@ -1456,3 +1456,11 @@ div[role="row"]:hover {
   background-color: var(--vl-page);
   box-shadow: inset 0 -2px 0 var(--vl-border);
 }
+
+
+/* Financial Year table: labs whose First Hosted Date is still to be filled in */
+.dash-table tr.fy-missing td {
+  background-color: var(--vl-saffron-lite);
+  color: var(--vl-navy);
+  font-style: italic;
+}

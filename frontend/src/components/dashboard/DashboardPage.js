@@ -2,6 +2,7 @@ import React from "react";
 import axios from "axios";
 import { SEARCH_API } from "../../utils/config_data";
 import { phaseLabel, comparePhases } from "../../utils/phases";
+import { fyStart, fyLabel, fyShort, currentFyStart } from "../../utils/financialYear";
 import DashboardLabs from "./DashboardLabs";
 
 // Dashboard of everything hosted on Virtual Labs, for every role.
@@ -169,6 +170,8 @@ const Summary = ({ labs, phases, showLabs }) => {
         </div>
       </section>
 
+      <FinancialYearTable labs={labs} />
+
       <GroupTable
         title="Institute-wise hosted summary"
         firstColumn="Institute"
@@ -186,6 +189,103 @@ const Summary = ({ labs, phases, showLabs }) => {
         onPick={(name) => showLabs({ domain: name })}
       />
     </div>
+  );
+};
+
+// The first year of the summary. Every later year up to the current one is
+// listed, so a new row appears by itself each April.
+const FIRST_FY = 2009;
+
+// Labs and experiments developed per financial year, by each lab's First
+// Hosted Date. Labs without one are counted separately, so the total stays
+// equal to the number of hosted labs.
+const FinancialYearTable = ({ labs }) => {
+  const last = Math.max(currentFyStart(), ...labs.map((l) => fyStart(l.firstHosted) || 0));
+  const byYear = new Map();
+  let before = { labs: 0, experiments: 0 };
+  let missing = { labs: 0, experiments: 0 };
+  for (const lab of labs) {
+    const start = fyStart(lab.firstHosted);
+    const exps = lab.experiments || 0;
+    if (start === null) {
+      missing.labs += 1;
+      missing.experiments += exps;
+    } else if (start < FIRST_FY) {
+      before.labs += 1;
+      before.experiments += exps;
+    } else {
+      const y = byYear.get(start) || { labs: 0, experiments: 0 };
+      y.labs += 1;
+      y.experiments += exps;
+      byYear.set(start, y);
+    }
+  }
+  const years = [];
+  for (let y = FIRST_FY; y <= last; y += 1) years.push(y);
+  const totalExperiments = labs.reduce((s, l) => s + (l.experiments || 0), 0);
+
+  return (
+    <section className="vl-section">
+      <div className="vl-section-head">
+        <h2 className="vl-section-title">Financial Year wise summary</h2>
+        <span className="vl-section-note">
+          By each lab's First Hosted Date (financial year: April to March)
+        </span>
+      </div>
+      <div className="vl-section-body flush vl-table-wrap">
+        <table className="w-full text-left users-table dash-table">
+          <thead>
+            <tr>
+              <th className="num">S. No</th>
+              <th className="name">Financial Year</th>
+              <th className="num">No. of Labs Developed</th>
+              <th className="num">No. of Experiments Developed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {before.labs > 0 && (
+              <tr>
+                <td className="num text-gray-500"></td>
+                <td className="name text-gray-600">Before April {FIRST_FY}</td>
+                <td className="num">{before.labs}</td>
+                <td className="num">{number(before.experiments)}</td>
+              </tr>
+            )}
+            {years.map((y, i) => {
+              const row = byYear.get(y) || { labs: 0, experiments: 0 };
+              return (
+                <tr key={y}>
+                  <td className="num text-gray-500">{i + 1}</td>
+                  <td className="name font-semibold text-gray-800">
+                    {fyLabel(y)} <span className="text-gray-500 font-normal">({fyShort(y)})</span>
+                  </td>
+                  <td className="num">{row.labs ? row.labs : <span className="text-gray-400">0</span>}</td>
+                  <td className="num">
+                    {row.experiments ? number(row.experiments) : <span className="text-gray-400">0</span>}
+                  </td>
+                </tr>
+              );
+            })}
+            {missing.labs > 0 && (
+              <tr className="fy-missing">
+                <td className="num"></td>
+                <td className="name">First Hosted Date not recorded yet</td>
+                <td className="num">{missing.labs}</td>
+                <td className="num">{number(missing.experiments)}</td>
+              </tr>
+            )}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td></td>
+              <td className="name">Total</td>
+              <td className="num">{labs.length}</td>
+              <td className="num">{number(totalExperiments)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
   );
 };
 

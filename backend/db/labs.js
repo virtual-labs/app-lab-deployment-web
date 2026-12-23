@@ -110,7 +110,17 @@ const recordHosting = async (hosting, db = { query }) => {
       APP_TIMEZONE,
     ]
   );
-  const lab = rows[0];
+  let lab = rows[0];
+  // A lab hosted for the very first time (no earlier hosting at all, from
+  // the sheet or the app) gets today's hosting date as its First Hosted Date.
+  const { rows: first } = await db.query(
+    `update labs set first_hosted_on = hosted_on
+      where id = $1 and first_hosted_on is null
+        and not exists (select 1 from hostings h where h.lab_id = labs.id)
+      returning *`,
+    [lab.id]
+  );
+  if (first[0]) lab = first[0];
   await db.query(
     `insert into hostings (lab_id, repo_name, institute, lab_name, phase,
        hosted_url, remarks, experiment_count, hosting_request_date, hosted_on,
@@ -147,6 +157,7 @@ const listDashboardLabs = async (db = { query }) => {
     `select l.repo_name, l.repo_url, l.lab_name, l.lab_url, l.institute,
             l.discipline, l.phase, l.experiment_count, l.live_tag,
             l.hosted_on::text as hosted_on,
+            l.first_hosted_on::text as first_hosted_on,
             (select count(*)::int from hostings h where h.lab_id = l.id) as times_hosted
        from labs l
       where l.hosted_on is not null

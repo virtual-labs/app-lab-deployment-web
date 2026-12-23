@@ -597,6 +597,7 @@ const getDashboard = async (req, res) => {
     experiments: r.experiment_count,
     liveTag: r.live_tag || "",
     lastUpdated: r.hosted_on,
+    firstHosted: r.first_hosted_on || "",
     timesHosted: r.times_hosted,
   }));
   return res.status(StatusCodes.OK).json({ labs });

@@ -74,6 +74,16 @@ Virtual Labs, read from the `labs` table:
   experiments (links to the lab's experiment list), last update and version,
   with filters and a CSV download.
 
+- **Financial Year wise summary:** labs and experiments developed per
+  financial year (April to March), from 2009-10 to the current year, by each
+  lab's **First Hosted Date** (`labs.first_hosted_on`). A new lab gets that
+  date automatically the first time it is hosted through the app (a lab with
+  no earlier hosting at all); re-hosting or reverting never changes it. Labs
+  from before have no date until the team's records are loaded, and are
+  counted in a "not recorded yet" row so the total always equals the number
+  of hosted labs. Experiments are each lab's current number of experiments,
+  counted in the lab's first year.
+
 Phases need no code change: a new value such as `4` or `4-ext` appears as
 "Phase 4" or "Phase 4 Extended" with its own card and column.
 

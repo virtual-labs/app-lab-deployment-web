@@ -159,6 +159,34 @@ test("each hosting and revert is added to the history", { skip }, async () => {
   assert.equal(history[1].hosted_by, "deployer1");
 });
 
+test("a brand-new lab gets a First Hosted Date that later hostings keep", { skip }, async () => {
+  // ds-iitd had no hosting before the app's first one, then a revert.
+  const { rows } = await pool.query(
+    "select first_hosted_on, hosted_on from labs where repo_name = 'ds-iitd'"
+  );
+  assert.match(rows[0].first_hosted_on, /^\d{4}-\d{2}-\d{2}$/);
+  // Pretend it was first hosted long ago; hosting again must not move it.
+  await pool.query("update labs set first_hosted_on = '2015-06-01' where repo_name = 'ds-iitd'");
+  const { recordHosting } = require("../db/labs");
+  await recordHosting({ repoName: "ds-iitd", repoUrl: "https://github.com/virtual-labs/ds-iitd", phase: "Phase-III", liveTag: "v1.0.6", previousTag: "v1.0.4", experimentCount: 10, status: "Approved" });
+  const { rows: after } = await pool.query("select first_hosted_on from labs where repo_name = 'ds-iitd'");
+  assert.equal(after[0].first_hosted_on, "2015-06-01");
+});
+
+test("a lab with earlier hosting history does not get a First Hosted Date by itself", { skip }, async () => {
+  const { recordHosting } = require("../db/labs");
+  await pool.query(
+    `insert into labs (repo_name, repo_url, institute, lab_name) values ('old-lab', 'https://github.com/virtual-labs/old-lab', 'IIT X', 'Old Lab')`
+  );
+  await pool.query(
+    `insert into hostings (lab_id, repo_name, hosted_on, current_tag, source, sheet_row)
+     select id, repo_name, '2024-05-01', 'v1.0.0', 'sheet', 9 from labs where repo_name = 'old-lab'`
+  );
+  await recordHosting({ repoName: "old-lab", repoUrl: "https://github.com/virtual-labs/old-lab", liveTag: "v1.0.1", previousTag: "v1.0.0", status: "Approved" });
+  const { rows } = await pool.query("select first_hosted_on from labs where repo_name = 'old-lab'");
+  assert.equal(rows[0].first_hosted_on, null);
+});
+
 test("the sheet import writes labs and history, and is safe to rerun", { skip }, async () => {
   const { writeImport } = require("../scripts/lib/sheet-import");
   const merged = {
@@ -187,8 +215,9 @@ test("the sheet import writes labs and history, and is safe to rerun", { skip },
   assert.equal(history.length, 3);
   assert.equal(history[0].lab_id, found[0].id);
   assert.equal(history[2].lab_id, null);
+  // Hostings recorded by the app are kept: ds-iitd's three and old-lab's one.
   const { rows: fromApp } = await pool.query("select count(*)::int as n from hostings where source = 'app'");
-  assert.equal(fromApp[0].n, 2);
+  assert.equal(fromApp[0].n, 4);
 });
 
 // ---------- Users and roles ----------
@@ -329,7 +358,7 @@ test("the dashboard lists hosted labs with domain, phase and times hosted", { sk
   await controllers.getDashboard({}, res);
   assert.equal(res.statusCode, 200);
   const ds = res.body.labs.find((l) => l.repoName === "ds-iitd");
-  assert.equal(ds.timesHosted, 2); // hosted once, then reverted
+  assert.equal(ds.timesHosted, 3); // hosted, reverted, hosted again
   assert.equal(ds.institute, "IIT Delhi");
   assert.equal(ds.phase, "Phase-III");
   assert.equal(ds.experiments, 10);
@@ -337,4 +366,6 @@ test("the dashboard lists hosted labs with domain, phase and times hosted", { sk
   const imported = res.body.labs.find((l) => l.repoName === "imp-lab");
   assert.equal(imported.timesHosted, 2);
   assert.ok(res.body.labs.every((l) => l.lastUpdated));
+  assert.equal(ds.firstHosted, "2015-06-01");
+  assert.equal(imported.firstHosted, "");
 });
