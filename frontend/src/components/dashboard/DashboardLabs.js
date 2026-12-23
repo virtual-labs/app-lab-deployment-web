@@ -196,6 +196,8 @@ function DashboardLabs({ labs, phases, filters, setFilters, clearFilters, format
           paginationRowsPerPageOptions={[25, 50, 100, 300]}
           highlightOnHover
           customStyles={tableStyles}
+          fixedHeader
+          fixedHeaderScrollHeight="calc(100vh - 240px)"
           noDataComponent={<div className="p-6 text-gray-500">No labs match these filters.</div>}
         />
       </div>

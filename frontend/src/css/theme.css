@@ -488,7 +488,10 @@ body,
 }
 
 .vl-section {
+  /* clip keeps the rounded corners without stopping table headings from
+     sticking to the top of the page (hidden would stop them) */
   overflow: hidden;
+  overflow: clip;
   border: 1px solid var(--vl-border);
   border-radius: 14px;
   box-shadow: 0 2px 16px rgba(28, 43, 64, 0.06);
@@ -1417,4 +1420,39 @@ div[role="row"]:hover {
   .auth-form {
     padding: 28px 24px;
   }
+}
+
+
+/* ---------- Frozen table headings ---------- */
+
+/* Summary and Users tables: headings stay at the top of the page while the
+   rows scroll by. The borders are drawn as shadows so they move with them. */
+.users-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-bottom: 0;
+  background-color: var(--vl-page);
+  box-shadow: inset 0 -2px 0 var(--vl-border);
+}
+
+.vl-table-wrap {
+  overflow-x: clip;
+}
+
+/* Too narrow for every column: scroll sideways instead (headings then stay
+   with the table rather than the page). */
+@media (max-width: 1100px) {
+  .vl-table-wrap {
+    overflow-x: auto;
+  }
+}
+
+/* Deploy List: its own scrolling area. */
+.deploy-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--vl-page);
+  box-shadow: inset 0 -2px 0 var(--vl-border);
 }

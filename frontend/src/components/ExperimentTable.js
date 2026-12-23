@@ -67,6 +67,8 @@ function ExperimentTable({ labName }) {
         data={rows}
         progressPending={pending}
         customStyles={tableStyle}
+        fixedHeader
+        fixedHeaderScrollHeight="calc(100vh - 190px)"
         pagination
       />
     </>

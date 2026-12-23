@@ -210,12 +210,14 @@ function AnalyticsTable() {
           <h2 className="vl-section-title">Hosted labs</h2>
           <span className="vl-section-note">Newest hosting first</span>
         </div>
-        <div className="vl-section-body flush atable-parent">
+        <div className="vl-section-body flush">
           <DataTable
             columns={columns}
             data={data}
             progressPending={pending}
             customStyles={dashboardTableStyle}
+            fixedHeader
+            fixedHeaderScrollHeight="calc(100vh - 240px)"
             pagination
             paginationPerPage={25}
             paginationRowsPerPageOptions={[10, 25, 50, 100]}

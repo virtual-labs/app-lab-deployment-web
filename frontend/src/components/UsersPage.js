@@ -206,7 +206,7 @@ function UsersPage() {
             aria-label="Search users"
           />
         </div>
-      <div className="vl-section-body flush overflow-x-auto">
+      <div className="vl-section-body flush vl-table-wrap">
         <table className="w-full text-left users-table">
           <thead>
             <tr>

@@ -213,7 +213,7 @@ const GroupTable = ({ title, firstColumn, rows, phases, totalLabs, onPick }) => 
         <h2 className="vl-section-title">{title}</h2>
         <span className="vl-section-note">Select a row to see its labs</span>
       </div>
-      <div className="vl-section-body flush overflow-x-auto">
+      <div className="vl-section-body flush vl-table-wrap">
         <table className="w-full text-left users-table dash-table">
           <thead>
             <tr>
