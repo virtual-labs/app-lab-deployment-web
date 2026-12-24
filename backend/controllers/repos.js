@@ -296,7 +296,7 @@ const setupPages = async (req, res) => {
   if (!(await ops.branchExists(repo, "gh-pages"))) {
     throw httpError(
       StatusCodes.CONFLICT,
-      `${repo} has no gh-pages branch yet. The deployment workflow makes it the first time it runs; try again after that.`
+      "No gh-pages branch yet. The deployment workflow creates it on its first run; try again after that."
     );
   }
   let pages;

@@ -410,7 +410,7 @@ test("Set up Pages works only for repositories this app created, once gh-pages e
   const early = fakeGithub();
   await assert.rejects(
     repos.setupPages(reqWith(early, { params: { id: String(id) } }), fakeRes()),
-    { statusCode: 409, message: /no gh-pages branch yet/ }
+    { statusCode: 409, message: /No gh-pages branch yet/ }
   );
   assert.equal(early.log.length, 0);
 

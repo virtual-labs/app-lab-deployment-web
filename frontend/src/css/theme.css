@@ -1651,7 +1651,7 @@ div[role="row"]:hover {
 }
 
 .repo-error-text {
-  max-width: 360px;
+  max-width: 240px;
   margin-top: 4px;
   color: var(--vl-muted);
   font-size: 12px;
@@ -1735,11 +1735,27 @@ div[role="row"]:hover {
 }
 
 .repo-exp-cell {
-  min-width: 240px;
+  min-width: 180px;
 }
 
 .users-secondary-button.repo-pages-button {
   padding: 4px 10px;
   font-size: 13px;
   white-space: nowrap;
+}
+
+.repo-pages-line {
+  margin-top: 8px;
+}
+
+.repo-pages-line .table-link {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* The history table fits the screen: long repository names may break at hyphens. */
+.repo-history .repo-mono {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 170px;
 }

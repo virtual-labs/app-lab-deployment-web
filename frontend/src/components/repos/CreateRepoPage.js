@@ -41,20 +41,16 @@ const parseList = (text) =>
 
 // The comment to paste in the forum issue once the repositories exist.
 const cellText = (text) => String(text || "").replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
-const buildIssueComment = ({ labName, rows, handles }) => {
-  const lines = [
-    `The experiment repositories for **${cellText(labName)}** have been created:`,
+const DEVELOPMENT_PROCESS = "https://vlead.vlabs.ac.in/development/#development-process";
+const buildIssueComment = ({ labName, institute, primary, rows }) => {
+  const mention = primary ? `@${primary} ` : "";
+  return [
+    `${mention}Please find the links for ${cellText(labName)} ${institute} Please follow the [development process](${DEVELOPMENT_PROCESS}) guidelines for developing the experiment.`,
     "",
     "| S. No. | Experiment Name | Repository |",
     "| --- | --- | --- |",
     ...rows.map((r, i) => `| ${i + 1} | ${cellText(r.title)} | ${r.url} |`),
-  ];
-  if (handles.length) {
-    const names = handles.map((h) => `@${h}`);
-    const who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
-    lines.push("", `Write access has been given to ${who}. Please accept the invitation from GitHub to start working on the repositories.`);
-  }
-  return lines.join("\n");
+  ].join("\n");
 };
 
 const splitHandles = (text) =>
@@ -361,7 +357,7 @@ function ExperimentForm({ status, options, onCreated }) {
     const done = rows
       .map((x) => results[x.key] || x)
       .filter((x) => ["created", "partial"].includes(x.state) && x.url);
-    setDraft(done.length ? buildIssueComment({ labName, rows: done, handles }) : "");
+    setDraft(done.length ? buildIssueComment({ labName, institute, primary: splitHandles(primary)[0], rows: done }) : "");
     setCopied("");
     setMessage({
       type: stopped ? "error" : made === toCreate.length ? "ok" : "warn",
@@ -744,27 +740,25 @@ function History({ requests, loading, onChanged }) {
         )}
       </div>
       <div className="vl-section-body flush vl-table-wrap">
-        <table className="w-full text-left users-table">
+        <table className="w-full text-left users-table repo-history">
           <thead>
             <tr>
               <th>When</th>
               <th>Repository</th>
               <th>Experiment and lab</th>
               <th>Developers</th>
-              <th>Issue</th>
-              <th>Status</th>
-              <th>Pages</th>
+              <th>Status and Pages</th>
             </tr>
           </thead>
           <tbody>
             {loading && (
               <tr>
-                <td colSpan={7} className="text-gray-500">Loading…</td>
+                <td colSpan={5} className="text-gray-500">Loading…</td>
               </tr>
             )}
             {!loading && requests.length === 0 && (
               <tr>
-                <td colSpan={7} className="text-gray-500">No repositories have been created from this app yet.</td>
+                <td colSpan={5} className="text-gray-500">No repositories have been created from this app yet.</td>
               </tr>
             )}
             {requests.map((r) => {
@@ -774,7 +768,17 @@ function History({ requests, loading, onChanged }) {
                 <tr key={r.id}>
                   <td className="text-gray-600 whitespace-nowrap">
                     {formatWhen(r.createdAt)}
-                    <div className="repo-small">by {r.requestedBy}</div>
+                    <div className="repo-small">
+                      by {r.requestedBy}
+                      {r.issueUrl && (
+                        <>
+                          {" · "}
+                          <a className="table-link" href={r.issueUrl} target="_blank" rel="noreferrer">
+                            issue #{r.issueUrl.split("/").pop()}
+                          </a>
+                        </>
+                      )}
+                    </div>
                   </td>
                   <td className="repo-mono whitespace-nowrap">
                     {r.repoUrl ? (
@@ -795,25 +799,15 @@ function History({ requests, loading, onChanged }) {
                       <div key={d}>{d}</div>
                     ))}
                   </td>
-                  <td className="whitespace-nowrap">
-                    {r.issueUrl ? (
-                      <a className="table-link" href={r.issueUrl} target="_blank" rel="noreferrer">
-                        #{r.issueUrl.split("/").pop()}
-                      </a>
-                    ) : (
-                      ""
-                    )}
-                  </td>
                   <td>
                     <span className={`users-status repo-status ${r.status}`} title={r.error || undefined}>
                       {STATUS_LABEL[r.status] || r.status}
                     </span>
                     {r.error && <div className="repo-error-text">{r.error}</div>}
-                  </td>
-                  <td className="whitespace-nowrap">
+                    <div className="repo-pages-line">
                     {r.pagesUrl ? (
                       <a className="table-link" href={r.pagesUrl} target="_blank" rel="noreferrer">
-                        Open site
+                        Open site ↗
                       </a>
                     ) : canPages ? (
                       <button
@@ -829,6 +823,7 @@ function History({ requests, loading, onChanged }) {
                     ) : (
                       ""
                     )}
+                    </div>
                     {p && p.text && <div className={p.ok ? "repo-good repo-small" : "repo-error-text"}>{p.text}</div>}
                   </td>
                 </tr>
