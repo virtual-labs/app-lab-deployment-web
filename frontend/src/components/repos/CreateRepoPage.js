@@ -408,26 +408,70 @@ function ExperimentForm({ status, options, onCreated }) {
     });
   };
 
-  const copyDraft = async (andOpen) => {
-    // Open the tab first, while the click still counts, so it is not blocked.
-    const tab = andOpen ? window.open(issueUrl.trim(), "_blank") : null;
-    if (tab) tab.opener = null; // the issue page gets no handle back to this app
+  // Copies the draft. The copy must happen before the issue tab opens:
+  // the browser only lets a page copy while it has the focus, and the new
+  // tab takes it away.
+  const copyText = async (text) => {
+    // 1. The old way works straight away, inside the click.
     try {
-      await navigator.clipboard.writeText(draft);
-      setCopied(andOpen ? "Copied. Paste it in the comment box on the issue (Ctrl+V), check it, then choose Comment." : "Copied.");
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.top = "-1000px";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(area);
+      if (ok) return true;
     } catch (error) {
-      setCopied("Could not copy by itself: select the text above and copy it (Ctrl+C).");
+      // fall through to the clipboard API
     }
-    if (andOpen && !tab) setCopied((c) => `${c} The issue did not open: allow pop-ups for this site, or open it from the link.`);
+    // 2. The clipboard API.
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (error) {
+      return false;
+    }
   };
 
+  const copyDraft = async (andOpen) => {
+    const ok = await copyText(draft);
+    if (!ok) {
+      setCopied("Could not copy by itself: select the text above and copy it (Ctrl+C), then open the issue from the link.");
+      return;
+    }
+    if (!andOpen) {
+      setCopied("Copied.");
+      return;
+    }
+    const tab = window.open(issueUrl.trim(), "_blank");
+    if (tab) tab.opener = null; // the issue page gets no handle back to this app
+    setCopied(
+      tab
+        ? "Copied. Paste it in the comment box on the issue (Ctrl+V), check it, then choose Comment."
+        : "Copied, but the issue did not open: allow pop-ups for this site, or open it from the link."
+    );
+  };
+
+  // Clears everything, ready for the next forum request.
   const clearAll = () => {
+    setIssueUrl("");
+    setInstitute("");
+    setLabName("");
+    setTopics("");
+    setPrimary("");
+    setSecondary("");
+    setPeople({});
+    setListText("");
+    setRows([]);
+    setTopicList(null);
+    setTopicsProblem("");
+    setCheckError("");
+    setMessage(null);
     setDraft("");
     setCopied("");
-    setRows([]);
-    setListText("");
-    setMessage(null);
-    setCheckError("");
   };
 
   const exampleDescription = `This experiment belongs to ${labName.trim() || "<Lab Name>"} . Full Name: <Experiment Name>`;
