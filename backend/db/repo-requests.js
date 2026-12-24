@@ -11,7 +11,10 @@ const toRequest = (row) => ({
   title: row.title,
   institute: row.institute,
   labId: row.lab_id === null ? null : Number(row.lab_id),
-  labName: row.lab_name || null,
+  labName: row.lab_name || row.linked_lab_name || null,
+  issueUrl: row.issue_url || null,
+  topics: row.topics || [],
+  developers: row.developers && row.developers.length ? row.developers : row.developer_login ? [row.developer_login] : [],
   template: row.template,
   developer: row.developer_login,
   requestedBy: row.requested_by,
@@ -46,8 +49,9 @@ const countRecentRequests = async (login, db = { query }) => {
 const startRequest = async (request, db = { query }) => {
   const { rows } = await db.query(
     `insert into repo_requests
-       (kind, repo_name, title, institute, lab_id, template, developer_login, requested_by)
-     values ($1, $2, $3, $4, $5, $6, $7, $8)
+       (kind, repo_name, title, institute, lab_id, template, developer_login, requested_by,
+      issue_url, lab_name, topics, developers)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
      on conflict do nothing
      returning *`,
     [
@@ -57,8 +61,12 @@ const startRequest = async (request, db = { query }) => {
       request.institute,
       request.labId || null,
       request.template,
-      request.developer || null,
+      (request.developers && request.developers[0]) || null,
       request.requestedBy,
+      request.issueUrl || null,
+      request.labName || null,
+      request.topics || [],
+      request.developers || [],
     ]
   );
   return rows[0] ? toRequest(rows[0]) : null;
@@ -77,7 +85,7 @@ const finishRequest = async (id, { status, repoUrl = null, error = null }, db = 
 
 const listRequests = async ({ limit = 100 } = {}, db = { query }) => {
   const { rows } = await db.query(
-    `select r.*, l.lab_name
+    `select r.*, l.lab_name as linked_lab_name
        from repo_requests r
        left join labs l on l.id = r.lab_id
       order by r.created_at desc, r.id desc
@@ -87,25 +95,11 @@ const listRequests = async ({ limit = 100 } = {}, db = { query }) => {
   return rows.map(toRequest);
 };
 
-const findLabById = async (id, db = { query }) => {
-  const { rows } = await db.query("select id, lab_name, institute from labs where id = $1", [id]);
-  return rows[0] || null;
-};
-
-const listLabChoices = async (db = { query }) => {
-  const { rows } = await db.query(
-    "select id, lab_name, institute from labs order by institute, lab_name"
-  );
-  return rows.map((r) => ({ id: Number(r.id), name: r.lab_name, institute: r.institute }));
-};
-
 module.exports = {
   closeStaleRequests,
   countRecentRequests,
   startRequest,
   finishRequest,
   listRequests,
-  findLabById,
-  listLabChoices,
   toRequest,
 };

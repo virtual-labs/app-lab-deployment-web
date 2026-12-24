@@ -29,23 +29,24 @@ const STATUS_LABEL = {
   failed: "Failed",
 };
 
-// Same rule as the server, so the short name field can show what will be used.
-const toShortName = (text, suffix) =>
+// One experiment per line, as pasted from the forum issue. Numbering and
+// bullets ("1.", "2)", "-", "*", "•") and empty lines are left out.
+const parseList = (text) =>
   String(text || "")
-    .slice(0, 200)
-    .toLowerCase()
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60)
-    .replace(/-+$/g, "")
-    .replace(/^exp(?:-|$)/, "")
-    .replace(suffix ? new RegExp(`(?:^|-)${suffix}$`) : /$^/, "");
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-*•\u2022]+|\(?\d{1,3}\s*[.)\]:-])\s*/, "").trim())
+    .filter(Boolean);
+
+const splitHandles = (text) =>
+  String(text || "")
+    .split(",")
+    .map((h) => h.trim().replace(/^@/, ""))
+    .filter(Boolean);
 
 function CreateRepoPage() {
   const [kind, setKind] = React.useState("experiment");
   const [status, setStatus] = React.useState(null);
-  const [options, setOptions] = React.useState({ institutes: [], labs: [] });
+  const [options, setOptions] = React.useState({ institutes: [] });
   const [history, setHistory] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState("");
@@ -116,8 +117,8 @@ function CreateRepoPage() {
         {status && !status.configured && (
           <div role="status" className="vl-message warn">
             <strong>Repository creation is not set up yet.</strong> The GitHub App's settings are missing on the
-            server: {status.missing.join(", ")}. The steps are in docs/deployment.md, under "GitHub App for creating
-            repositories". You can fill in the form, but nothing can be created until then.
+            server: {status.missing.join(", ")}. The steps are in docs/deployment.md, under "Create Repo (GitHub App for
+            creating repositories)". You can fill in the form, but nothing can be created until then.
           </div>
         )}
 
@@ -146,263 +147,467 @@ function CreateRepoPage() {
   );
 }
 
+const ROW_LABEL = {
+  waiting: "Waiting",
+  creating: "Creating…",
+  created: "Created",
+  partial: "Created, with problems",
+  failed: "Failed",
+};
+
 function ExperimentForm({ status, options, onCreated }) {
-  const [title, setTitle] = React.useState("");
+  const [issueUrl, setIssueUrl] = React.useState("");
   const [institute, setInstitute] = React.useState("");
-  const [shortName, setShortName] = React.useState("");
-  const [shortEdited, setShortEdited] = React.useState(false);
-  const [labId, setLabId] = React.useState("");
-  const [developer, setDeveloper] = React.useState("");
-  const [person, setPerson] = React.useState(null);
-  const [personError, setPersonError] = React.useState("");
+  const [labName, setLabName] = React.useState("");
+  const [topics, setTopics] = React.useState("");
+  const [primary, setPrimary] = React.useState("");
+  const [secondary, setSecondary] = React.useState("");
+  const [listText, setListText] = React.useState("");
+  const [rows, setRows] = React.useState([]);
+  const [topicList, setTopicList] = React.useState(null);
+  const [topicsProblem, setTopicsProblem] = React.useState("");
+  const [people, setPeople] = React.useState({});
   const [checking, setChecking] = React.useState(false);
-  const [check, setCheck] = React.useState(null);
-  const [busy, setBusy] = React.useState(false);
+  const [checkError, setCheckError] = React.useState("");
+  const [running, setRunning] = React.useState(false);
   const [message, setMessage] = React.useState(null);
 
-  const inst = options.institutes.find((i) => i.code === institute);
-  const autoShort = toShortName(title, inst?.suffix);
-  const short = shortEdited ? shortName : autoShort;
-  const labs = options.labs.filter((l) => !institute || l.institute === institute);
   const owner = status?.owner || "virtual-labs";
+  const maxList = status?.limits?.perList || 20;
+  const handles = [...splitHandles(primary), ...splitHandles(secondary)];
+  const locked = running;
 
-  // Ask the server for the exact name, and whether it is free, as the user types.
-  React.useEffect(() => {
-    setCheck(null);
-    if (!title.trim() || !institute) return undefined;
-    const timer = setTimeout(async () => {
+  // Checks every row with the server: name, description, repeats, and
+  // whether the name is free. Rows already created are kept as they are.
+  const checkList = React.useCallback(
+    async (currentRows) => {
+      const pending = currentRows.filter((r) => !["created", "partial"].includes(r.state));
+      if (!institute || !labName.trim() || pending.length === 0) return;
       setChecking(true);
+      setCheckError("");
       try {
-        const response = await axios.get(`${REPOS_API}/experiments/check`, {
-          params: { title, institute, shortName: shortEdited ? shortName : "" },
+        const response = await axios.post(`${REPOS_API}/experiments/check`, {
+          institute,
+          labName,
+          topics,
+          experiments: pending.map((r) => ({ title: r.title, shortName: r.shortEdited ? r.shortName : "" })),
         });
-        setCheck(response.data);
+        const results = response.data.rows;
+        setTopicList(response.data.topics);
+        setTopicsProblem(response.data.topicsProblem || "");
+        setRows((prev) => {
+          let k = 0;
+          return prev.map((r) => {
+            if (["created", "partial"].includes(r.state)) return r;
+            const c = results[k++] || {};
+            return {
+              ...r,
+              check: c,
+              shortName: r.shortEdited ? r.shortName : c.shortName || r.shortName,
+              state: r.state === "failed" ? "failed" : "waiting",
+            };
+          });
+        });
       } catch (error) {
-        setCheck({ valid: false, problem: errorText(error), offline: true });
+        setCheckError(errorText(error));
       } finally {
         setChecking(false);
       }
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [title, institute, shortName, shortEdited]);
+    },
+    [institute, labName, topics]
+  );
 
-  React.useEffect(() => {
-    if (labId && !labs.some((l) => String(l.id) === String(labId))) setLabId("");
-  }, [institute]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const checkPerson = async () => {
-    const login = developer.trim().replace(/^@/, "");
-    setPerson(null);
-    setPersonError("");
-    if (!login) return;
-    try {
-      const response = await axios.get(`${REPOS_API}/developers/${encodeURIComponent(login)}`);
-      setPerson(response.data.person);
-    } catch (error) {
-      setPersonError(errorText(error));
+  const readList = () => {
+    const titles = parseList(listText);
+    setMessage(null);
+    if (titles.length > maxList) {
+      setCheckError(`One list can have at most ${maxList} experiments. This one has ${titles.length}.`);
+      return;
     }
+    const next = titles.map((title, i) => {
+      const old = rows.find((r) => r.title === title);
+      return old && !["created", "partial"].includes(old.state)
+        ? old
+        : { key: `${Date.now()}-${i}`, title, shortName: "", shortEdited: false, check: null, state: "waiting" };
+    });
+    setRows(next);
+    checkList(next);
   };
 
-  const devLogin = developer.trim().replace(/^@/, "");
-  const devReady = !devLogin || (person && person.login.toLowerCase() === devLogin.toLowerCase());
+  // Re-check after a short name is edited, or the institute, lab name or
+  // topics change.
+  const firstRun = React.useRef(true);
+  const editKey = rows.map((r) => (r.shortEdited ? r.shortName : "")).join("|");
+  React.useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false;
+      return undefined;
+    }
+    if (rows.length === 0 || running) return undefined;
+    const timer = setTimeout(() => checkList(rows), 600);
+    return () => clearTimeout(timer);
+  }, [editKey, institute, labName, topics]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const editShort = (key, value) =>
+    setRows((prev) =>
+      prev.map((r) => (r.key === key ? { ...r, shortName: value.toLowerCase(), shortEdited: true, check: null } : r))
+    );
+
+  const removeRow = (key) => setRows((prev) => prev.filter((r) => r.key !== key));
+
+  const checkPeople = async () => {
+    const found = {};
+    for (const login of handles) {
+      try {
+        const response = await axios.get(`${REPOS_API}/developers/${encodeURIComponent(login)}`);
+        found[login.toLowerCase()] = { ok: true, ...response.data.person };
+      } catch (error) {
+        found[login.toLowerCase()] = { ok: false, problem: errorText(error) };
+      }
+    }
+    setPeople(found);
+  };
+
+  const peopleReady = handles.every((h) => people[h.toLowerCase()] && people[h.toLowerCase()].ok);
+  const ready = (r) => r.check && r.check.valid && r.check.available && ["waiting", "failed"].includes(r.state);
+  const toCreate = rows.filter(ready);
+  const blocked = rows.filter((r) => !["created", "partial"].includes(r.state) && !ready(r));
+  const issueOk = /^https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/issues\/\d+/.test(issueUrl.trim());
   const canCreate =
-    status?.configured && check?.valid && check?.available && devReady && !busy && !checking;
+    status?.configured &&
+    issueOk &&
+    institute &&
+    labName.trim() &&
+    !topicsProblem &&
+    peopleReady &&
+    toCreate.length > 0 &&
+    !checking &&
+    !running;
 
-  const reset = () => {
-    setTitle("");
-    setShortName("");
-    setShortEdited(false);
-    setLabId("");
-    setDeveloper("");
-    setPerson(null);
-    setCheck(null);
-  };
+  const setRow = (key, patch) => setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
 
-  const create = async (e) => {
-    e.preventDefault();
+  const createAll = async () => {
     if (!canCreate) return;
     const lines = [
-      `Create ${owner}/${check.repoName}?`,
+      `Create ${toCreate.length} repositor${toCreate.length === 1 ? "y" : "ies"} in ${owner}?`,
       "",
-      `From the template: ${status.experimentTemplate}`,
-      `Branches: ${status.branches.join(", ")}`,
-      "Visibility: public",
-      person ? `Invite ${person.login} with write access` : "No developer invited",
+      ...toCreate.slice(0, 20).map((r) => `  ${r.check.repoName}`),
       "",
-      "A repository cannot be deleted from this app.",
-    ];
+      `From the template: ${status.experimentTemplate}, public, branches ${status.branches.join(", ")}`,
+      `Topics: ${topicList && topicList.length ? topicList.join(", ") : "none"}`,
+      handles.length ? `Invite with write access: ${handles.join(", ")}` : "No developers invited",
+      blocked.length ? `${blocked.length} row(s) with problems will be skipped.` : "",
+      "",
+      "Repositories cannot be deleted from this app.",
+    ].filter((line, i, all) => line !== "" || all[i - 1] !== "");
     if (!window.confirm(lines.join("\n"))) return;
-    setBusy(true);
+
+    setRunning(true);
     setMessage(null);
-    try {
-      const response = await axios.post(`${REPOS_API}/experiments`, {
-        title,
-        institute,
-        shortName: shortEdited ? shortName : "",
-        labId: labId || null,
-        developer: person ? person.login : "",
-      });
-      const r = response.data.request;
-      setMessage({
-        type: r.status === "created" ? "ok" : "warn",
-        text:
-          r.status === "created"
-            ? `${r.repoName} was created.`
-            : `${r.repoName} was created, but something did not finish: ${r.error}`,
-        url: r.repoUrl,
-      });
-      reset();
-    } catch (error) {
-      setMessage({ type: "error", text: errorText(error) });
-    } finally {
-      setBusy(false);
-      onCreated().catch(() => {});
+    let made = 0;
+    let stopped = "";
+    for (const r of toCreate) {
+      setRow(r.key, { state: "creating", note: "" });
+      try {
+        const response = await axios.post(`${REPOS_API}/experiments`, {
+          title: r.title,
+          shortName: r.shortEdited ? r.shortName : "",
+          institute,
+          labName,
+          topics,
+          developers: handles,
+          issueUrl,
+        });
+        const saved = response.data.request;
+        setRow(r.key, { state: saved.status, note: saved.error || "", url: saved.repoUrl });
+        made += 1;
+      } catch (error) {
+        const code = error.response && error.response.status;
+        setRow(r.key, { state: "failed", note: errorText(error) });
+        // Stop the list if the limit is reached or the App is not set up.
+        if (code === 429 || code === 503) {
+          stopped = errorText(error);
+          break;
+        }
+      }
     }
+    setRunning(false);
+    onCreated().catch(() => {});
+    setMessage({
+      type: stopped ? "error" : made === toCreate.length ? "ok" : "warn",
+      text: stopped
+        ? `Stopped after ${made} of ${toCreate.length}: ${stopped}`
+        : `${made} of ${toCreate.length} created. Rows that failed show why; check them again to retry.`,
+    });
   };
+
+  const clearAll = () => {
+    setRows([]);
+    setListText("");
+    setMessage(null);
+    setCheckError("");
+  };
+
+  const exampleDescription = `This experiment belongs to ${labName.trim() || "<Lab Name>"} . Full Name: <Experiment Name>`;
 
   return (
     <>
       <section className="vl-section">
         <div className="vl-section-head">
-          <h2 className="vl-section-title">New experiment repository</h2>
+          <h2 className="vl-section-title">New experiment repositories</h2>
+          <span className="vl-section-note">Up to {maxList} in one list</span>
         </div>
-        <form className="vl-section-body repo-form" onSubmit={create}>
+        <div className="vl-section-body repo-form">
           <div className="repo-fields">
             <label className="flex flex-col gap-1 filter-label repo-wide">
-              Experiment name
+              Forum issue link
               <input
                 className="filter-input"
-                placeholder="e.g. Bubble Sort"
-                value={title}
-                maxLength={120}
-                onChange={(e) => setTitle(e.target.value)}
+                placeholder="https://github.com/virtual-labs/engineers-forum/issues/1235"
+                value={issueUrl}
+                onChange={(e) => setIssueUrl(e.target.value)}
+                disabled={locked}
+                spellCheck="false"
                 autoComplete="off"
-                required
               />
             </label>
             <label className="flex flex-col gap-1 filter-label">
               Institute
-              <select className="filter-input" value={institute} onChange={(e) => setInstitute(e.target.value)} required>
+              <select className="filter-input" value={institute} onChange={(e) => setInstitute(e.target.value)} disabled={locked}>
                 <option value="">Choose…</option>
                 {options.institutes.map((i) => (
                   <option key={i.code} value={i.code}>
                     {i.code} — {i.name}
+                    {i.suffix !== i.code.toLowerCase() ? ` (names end in -${i.suffix})` : ""}
                   </option>
                 ))}
               </select>
             </label>
             <label className="flex flex-col gap-1 filter-label">
-              Short name in the repository name
+              Lab Name
               <input
-                className="filter-input repo-mono"
-                value={short}
-                maxLength={60}
-                onChange={(e) => {
-                  setShortEdited(true);
-                  setShortName(e.target.value.toLowerCase());
-                }}
+                className="filter-input"
+                placeholder="e.g. Data Structures Lab"
+                value={labName}
+                maxLength={150}
+                onChange={(e) => setLabName(e.target.value)}
+                disabled={locked}
+                autoComplete="off"
+              />
+            </label>
+            <label className="flex flex-col gap-1 filter-label repo-wide">
+              Topics
+              <input
+                className="filter-input"
+                placeholder="e.g. iitk, phase-4"
+                value={topics}
+                onChange={(e) => setTopics(e.target.value)}
+                disabled={locked}
                 spellCheck="false"
                 autoComplete="off"
               />
-              <span className="repo-hint">
-                {shortEdited ? (
-                  <button type="button" className="link-button repo-hint-button" onClick={() => setShortEdited(false)}>
-                    Use the name worked out from the experiment name
-                  </button>
-                ) : (
-                  "Worked out from the experiment name. You can shorten it."
-                )}
-              </span>
+              <span className="repo-hint">Separate with commas. The same topics go on every repository in the list.</span>
             </label>
             <label className="flex flex-col gap-1 filter-label">
-              Lab (optional)
-              <select className="filter-input" value={labId} onChange={(e) => setLabId(e.target.value)}>
-                <option value="">Not linked to a lab yet</option>
-                {labs.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                    {institute ? "" : ` (${l.institute})`}
-                  </option>
-                ))}
-              </select>
+              Primary GitHub handle
+              <input
+                className="filter-input"
+                placeholder="e.g. octocat"
+                value={primary}
+                onChange={(e) => {
+                  setPrimary(e.target.value);
+                  setPeople({});
+                }}
+                onBlur={checkPeople}
+                disabled={locked}
+                spellCheck="false"
+                autoComplete="off"
+              />
             </label>
-            <div className="flex flex-col gap-1 filter-label">
-              <label htmlFor="repo-developer">Developer's GitHub user name (optional)</label>
-              <div className="flex flex-row gap-2">
-                <input
-                  id="repo-developer"
-                  className="filter-input flex-1"
-                  placeholder="e.g. octocat"
-                  value={developer}
-                  onChange={(e) => {
-                    setDeveloper(e.target.value);
-                    setPerson(null);
-                    setPersonError("");
-                  }}
-                  onBlur={checkPerson}
-                  spellCheck="false"
-                  autoComplete="off"
-                />
-                <button type="button" className="users-secondary-button" onClick={checkPerson} disabled={!devLogin}>
-                  Check
-                </button>
+            <label className="flex flex-col gap-1 filter-label">
+              Secondary GitHub handle(s)
+              <input
+                className="filter-input"
+                placeholder="Separate several with commas"
+                value={secondary}
+                onChange={(e) => {
+                  setSecondary(e.target.value);
+                  setPeople({});
+                }}
+                onBlur={checkPeople}
+                disabled={locked}
+                spellCheck="false"
+                autoComplete="off"
+              />
+            </label>
+            {handles.length > 0 && (
+              <div className="repo-wide repo-people">
+                {handles.map((h) => {
+                  const p = people[h.toLowerCase()];
+                  return (
+                    <span key={h} className={`repo-chip ${p ? (p.ok ? "good" : "bad") : ""}`} title={p && !p.ok ? p.problem : undefined}>
+                      {p && p.ok && p.avatarUrl && <img src={p.avatarUrl} alt="" />}
+                      {h}
+                      {p ? (p.ok ? (p.name ? ` — ${p.name}` : "") : " — not found") : " — checking…"}
+                    </span>
+                  );
+                })}
+                <span className="repo-hint">Everyone listed is invited with write access to every repository.</span>
               </div>
-              {person && (
-                <span className="repo-person">
-                  {person.avatarUrl && <img src={person.avatarUrl} alt="" />}
-                  <span>
-                    <strong>{person.login}</strong>
-                    {person.name ? ` — ${person.name}` : ""}. Will be invited with write access.
-                  </span>
-                </span>
+            )}
+            <label className="flex flex-col gap-1 filter-label repo-wide">
+              Experiment names, one per line
+              <textarea
+                className="filter-input repo-list"
+                rows={8}
+                placeholder={"Bubble Sort\nMerge Sort\nQuick Sort"}
+                value={listText}
+                onChange={(e) => setListText(e.target.value)}
+                disabled={locked}
+              />
+              <span className="repo-hint">Paste the list from the issue. Numbers and bullets at the start of a line are left out.</span>
+            </label>
+            <div className="repo-wide flex flex-row gap-2">
+              <button
+                type="button"
+                className="btn-p"
+                onClick={readList}
+                disabled={locked || checking || !institute || !labName.trim() || !listText.trim()}
+              >
+                {checking ? "Checking…" : rows.length ? "Check the list again" : "Check the list"}
+              </button>
+              {rows.length > 0 && (
+                <button type="button" className="users-secondary-button" onClick={clearAll} disabled={locked}>
+                  Start a new list
+                </button>
               )}
-              {personError && <span className="repo-bad">{personError}</span>}
             </div>
           </div>
 
           <div className="repo-preview" aria-live="polite">
-            <div className="repo-preview-name">
-              <span className="repo-preview-owner">{owner} /</span>{" "}
-              <span className="repo-mono">
-                {check?.repoName || (inst && short ? `exp-${short}-${inst.suffix}` : "exp-…")}
-              </span>
-            </div>
-            <div className="repo-preview-state">
-              {!title.trim() || !institute ? (
-                <span className="repo-muted">Enter the experiment name and choose the institute.</span>
-              ) : checking || !check ? (
-                <span className="repo-muted">Checking the name…</span>
-              ) : !check.valid || !check.available ? (
-                <span className="repo-bad">{check.problem}</span>
-              ) : (
-                <span className="repo-good">The name is free.</span>
-              )}
-            </div>
+            <div className="repo-preview-name">What every repository gets</div>
             <dl className="repo-facts">
+              <dt>Name</dt>
+              <dd className="repo-mono">
+                {owner}/exp-&lt;short-name&gt;-
+                {options.institutes.find((i) => i.code === institute)?.suffix || "<institute>"}
+              </dd>
+              <dt>Description</dt>
+              <dd>{exampleDescription}</dd>
+              <dt>Topics</dt>
+              <dd>
+                {topicsProblem ? (
+                  <span className="repo-bad">{topicsProblem}</span>
+                ) : topicList && topicList.length ? (
+                  topicList.map((t) => (
+                    <span key={t} className="repo-topic">
+                      {t}
+                    </span>
+                  ))
+                ) : (
+                  <span className="repo-muted">{topics.trim() ? "Shown after the check" : "None"}</span>
+                )}
+              </dd>
               <dt>Template</dt>
               <dd className="repo-mono">{status?.experimentTemplate || "ph3-exp-template"}</dd>
               <dt>Branches</dt>
               <dd className="repo-mono">{(status?.branches || ["main", "dev", "testing"]).join(", ")}</dd>
               <dt>Visibility</dt>
               <dd>Public</dd>
-              <dt>Description</dt>
-              <dd>{check?.description || "—"}</dd>
+              <dt>Developers</dt>
+              <dd>{handles.length ? `${handles.join(", ")} (write)` : "None"}</dd>
             </dl>
-            <button className="btn-p" type="submit" disabled={!canCreate}>
-              {busy ? "Creating…" : "Create repository"}
+            {!issueOk && issueUrl.trim() && <span className="repo-bad">The issue link must be a GitHub issue address.</span>}
+          </div>
+        </div>
+      </section>
+
+      {checkError && (
+        <div role="status" className="vl-message error">
+          {checkError}
+        </div>
+      )}
+
+      {rows.length > 0 && (
+        <section className="vl-section">
+          <div className="vl-section-head">
+            <h2 className="vl-section-title">
+              Repositories to create <span className="vl-section-note">({rows.length})</span>
+            </h2>
+            <button type="button" className="btn-p" onClick={createAll} disabled={!canCreate}>
+              {running ? "Creating…" : `Create ${toCreate.length} repositor${toCreate.length === 1 ? "y" : "ies"}`}
             </button>
           </div>
-        </form>
-      </section>
+          <div className="vl-section-body flush vl-table-wrap">
+            <table className="w-full text-left users-table repo-rows">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Experiment</th>
+                  <th>Short name</th>
+                  <th>Repository</th>
+                  <th>Status</th>
+                  <th aria-label="Remove" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => {
+                  const done = ["created", "partial"].includes(r.state);
+                  const c = r.check;
+                  const problem = r.note || (c && (c.problem || (!c.valid ? "Fix this row" : "")));
+                  return (
+                    <tr key={r.key}>
+                      <td className="text-gray-500">{i + 1}</td>
+                      <td>{r.title}</td>
+                      <td>
+                        <input
+                          className="filter-input repo-mono repo-short"
+                          value={r.shortName}
+                          maxLength={60}
+                          onChange={(e) => editShort(r.key, e.target.value)}
+                          disabled={locked || done}
+                          aria-label={`Short name for ${r.title}`}
+                          spellCheck="false"
+                        />
+                      </td>
+                      <td className="repo-mono whitespace-nowrap">
+                        {r.url ? (
+                          <a className="table-link" href={r.url} target="_blank" rel="noreferrer">
+                            {c?.repoName || r.url.split("/").pop()}
+                          </a>
+                        ) : (
+                          c?.repoName || ""
+                        )}
+                      </td>
+                      <td>
+                        {r.state !== "waiting" ? (
+                          <span className={`users-status repo-status ${r.state}`}>{ROW_LABEL[r.state]}</span>
+                        ) : checking || !c ? (
+                          <span className="repo-muted">Checking…</span>
+                        ) : c.valid && c.available ? (
+                          <span className="repo-good">Name is free</span>
+                        ) : null}
+                        {problem && r.state !== "creating" && <div className={r.state === "partial" ? "repo-error-text" : "repo-bad"}>{problem}</div>}
+                      </td>
+                      <td>
+                        {!done && !locked && (
+                          <button type="button" className="link-button" onClick={() => removeRow(r.key)}>
+                            Remove
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {message && (
         <div role="status" className={`vl-message ${message.type}`}>
-          {message.text}{" "}
-          {message.url && (
-            <a className="table-link font-semibold" href={message.url} target="_blank" rel="noreferrer">
-              Open on GitHub
-            </a>
-          )}
+          {message.text}
         </div>
       )}
     </>
@@ -425,7 +630,8 @@ function History({ requests, loading }) {
               <th>Repository</th>
               <th>Experiment</th>
               <th>Lab</th>
-              <th>Developer</th>
+              <th>Developers</th>
+              <th>Issue</th>
               <th>Requested by</th>
               <th>Status</th>
             </tr>
@@ -433,12 +639,12 @@ function History({ requests, loading }) {
           <tbody>
             {loading && (
               <tr>
-                <td colSpan={7} className="text-gray-500">Loading…</td>
+                <td colSpan={8} className="text-gray-500">Loading…</td>
               </tr>
             )}
             {!loading && requests.length === 0 && (
               <tr>
-                <td colSpan={7} className="text-gray-500">No repositories have been created from this app yet.</td>
+                <td colSpan={8} className="text-gray-500">No repositories have been created from this app yet.</td>
               </tr>
             )}
             {requests.map((r) => (
@@ -458,7 +664,16 @@ function History({ requests, loading }) {
                   <span className="text-gray-500"> · {r.institute}</span>
                 </td>
                 <td className="text-gray-600">{r.labName || ""}</td>
-                <td className="text-gray-600">{r.developer || ""}</td>
+                <td className="text-gray-600">{(r.developers || []).join(", ")}</td>
+                <td className="whitespace-nowrap">
+                  {r.issueUrl ? (
+                    <a className="table-link" href={r.issueUrl} target="_blank" rel="noreferrer">
+                      #{r.issueUrl.split("/").pop()}
+                    </a>
+                  ) : (
+                    ""
+                  )}
+                </td>
                 <td className="text-gray-600">{r.requestedBy}</td>
                 <td>
                   <span className={`users-status repo-status ${r.status}`} title={r.error || undefined}>

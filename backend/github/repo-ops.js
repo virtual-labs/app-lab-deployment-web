@@ -95,13 +95,19 @@ const createRepoOps = ({ owner, getToken, sleep = wait, fetch }) => {
     }
   };
 
+  // Sets the topics shown in the repository's About section.
+  const setTopics = (repo, names) =>
+    step("Adding the topics", async (octokit) => {
+      await octokit.repos.replaceAllTopics({ owner, repo, names });
+    });
+
   // Invites the developer with write access ("push"). Never admin.
   const inviteDeveloper = (repo, login) =>
     step("Inviting the developer", async (octokit) => {
       await octokit.repos.addCollaborator({ owner, repo, username: login, permission: "push" });
     });
 
-  return { repoExists, generateFromTemplate, waitForBranch, createBranch, findPerson, inviteDeveloper };
+  return { repoExists, generateFromTemplate, waitForBranch, createBranch, setTopics, findPerson, inviteDeveloper };
 };
 
 module.exports = { createRepoOps, GithubCallError };

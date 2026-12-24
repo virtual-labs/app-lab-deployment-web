@@ -1,43 +1,66 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("crypto");
-const { buildExperimentRepo, toShortName } = require("../github/repo-names");
+const { buildExperimentRepo, toShortName, parseTopics, parseIssueUrl } = require("../github/repo-names");
 const { createAppAuth, createAppJwt, readPrivateKey, describeGithubError } = require("../github/app-auth");
 
 // ---------- names ----------
 
 test("builds exp-<short>-<institute> from the experiment name", () => {
-  const r = buildExperimentRepo({ title: "Bubble Sort", institute: "IIITH" });
+  const r = buildExperimentRepo({ title: "Bubble Sort", institute: "IIITH", labName: "Lab" });
   assert.equal(r.ok, true);
   assert.equal(r.repoName, "exp-bubble-sort-iiith");
-  assert.equal(r.description, "Bubble Sort - Virtual Labs experiment (IIITH)");
-  assert.equal(buildExperimentRepo({ title: "Ohm's Law", institute: "dlbg" }).repoName, "exp-ohm-s-law-dei");
-  assert.equal(buildExperimentRepo({ title: "Exp Bubble Sort", institute: "IIITH" }).repoName, "exp-bubble-sort-iiith");
-  assert.equal(buildExperimentRepo({ title: "Bubble Sort IIITH", institute: "IIITH" }).repoName, "exp-bubble-sort-iiith");
+  assert.equal(r.description, "This experiment belongs to Lab . Full Name: Bubble Sort");
+  assert.equal(buildExperimentRepo({ title: "Ohm's Law", institute: "dlbg", labName: "Lab" }).repoName, "exp-ohm-s-law-dei");
+  assert.equal(buildExperimentRepo({ title: "Exp Bubble Sort", institute: "IIITH", labName: "Lab" }).repoName, "exp-bubble-sort-iiith");
+  assert.equal(buildExperimentRepo({ title: "Bubble Sort IIITH", institute: "IIITH", labName: "Lab" }).repoName, "exp-bubble-sort-iiith");
   assert.equal(toShortName("  Heat & Mass   Transfer (II) "), "heat-and-mass-transfer-ii");
 });
 
 test("uses an edited short name, and refuses bad ones", () => {
-  assert.equal(buildExperimentRepo({ title: "Bubble Sort", shortName: "bsort", institute: "IITB" }).repoName, "exp-bsort-iitb");
+  assert.equal(buildExperimentRepo({ title: "Bubble Sort", shortName: "bsort", institute: "IITB", labName: "Lab" }).repoName, "exp-bsort-iitb");
   for (const bad of ["Bad", "a", "two--hyphens", "-lead", "trail-", "with space", "../x", "a_b", "x".repeat(61), "exp-bubble", "bubble-iiith"]) {
-    const r = buildExperimentRepo({ title: "T", shortName: bad, institute: "IIITH" });
+    const r = buildExperimentRepo({ title: "T", shortName: bad, institute: "IIITH", labName: "Lab" });
     assert.equal(r.ok, false, bad);
   }
-  assert.equal(buildExperimentRepo({ title: "", institute: "IIITH" }).ok, false);
-  assert.equal(buildExperimentRepo({ title: "x".repeat(121), institute: "IIITH" }).ok, false);
-  assert.equal(buildExperimentRepo({ title: "Bubble", institute: "MIT" }).ok, false);
+  assert.equal(buildExperimentRepo({ title: "", institute: "IIITH", labName: "Lab" }).ok, false);
+  assert.equal(buildExperimentRepo({ title: "x".repeat(121), institute: "IIITH", labName: "Lab" }).ok, false);
+  assert.equal(buildExperimentRepo({ title: "Bubble", institute: "MIT", labName: "Lab" }).ok, false);
 });
 
 test("name checks stay fast on hostile input", () => {
   const start = Date.now();
-  buildExperimentRepo({ title: "a-".repeat(50000) + "!", institute: "IIITH" });
-  buildExperimentRepo({ title: "t", shortName: "a-".repeat(50000) + "!", institute: "IIITH" });
+  buildExperimentRepo({ title: "a-".repeat(50000) + "!", institute: "IIITH", labName: "Lab" });
+  buildExperimentRepo({ title: "t", shortName: "a-".repeat(50000) + "!", institute: "IIITH", labName: "Lab" });
   assert.ok(Date.now() - start < 200);
 });
 
 test("strips control characters from the title", () => {
-  const r = buildExperimentRepo({ title: "Line\none\u0007\tTwo", institute: "IITD" });
+  const r = buildExperimentRepo({ title: "Line\none\u0007\tTwo", institute: "IITD", labName: "Lab" });
   assert.equal(r.title, "Line one Two");
+});
+
+test("topics follow GitHub's rules", () => {
+  assert.deepEqual(parseTopics("iitk, phase-4").topics, ["iitk", "phase-4"]);
+  assert.deepEqual(parseTopics(" IITK ,Phase 4, iitk, ,").topics, ["iitk", "phase-4"]);
+  assert.deepEqual(parseTopics("").topics, []);
+  assert.equal(parseTopics("x".repeat(51)).ok, false);
+  assert.equal(parseTopics(Array.from({ length: 21 }, (_, i) => `t${i}`).join(",")).ok, false);
+});
+
+test("the issue link must be a GitHub issue", () => {
+  assert.equal(parseIssueUrl("https://github.com/virtual-labs/engineers-forum/issues/1235/").url, "https://github.com/virtual-labs/engineers-forum/issues/1235");
+  for (const bad of ["", "github.com/a/b/issues/1", "https://github.com/a/b/pull/1", "https://evil.com/a/b/issues/1", "javascript:alert(1)"]) {
+    assert.equal(parseIssueUrl(bad).ok, false, bad);
+  }
+});
+
+test("the lab name is required and used in the description", () => {
+  assert.equal(buildExperimentRepo({ title: "Bubble Sort", institute: "IIITH" }).ok, false);
+  assert.equal(
+    buildExperimentRepo({ title: "Bubble Sort", institute: "DLBG", labName: "  Data   Structures Lab " }).description,
+    "This experiment belongs to Data Structures Lab . Full Name: Bubble Sort"
+  );
 });
 
 // ---------- GitHub App sign-in ----------
@@ -120,7 +143,7 @@ const fakeRes = () => {
 const SECRET = "ghs_THIS_MUST_NEVER_BE_LOGGED";
 
 // A pretend GitHub that records what was asked of it.
-const fakeGithub = ({ existing = [], failGenerate = false, failInvite = false, people = ["dev-person"] } = {}) => {
+const fakeGithub = ({ existing = [], failGenerate = false, failInvite = false, people = ["dev-person", "second-dev"] } = {}) => {
   const made = new Set(existing);
   const log = [];
   return {
@@ -140,6 +163,9 @@ const fakeGithub = ({ existing = [], failGenerate = false, failInvite = false, p
       log.push(["branch", repo, branch, sha]);
       return "created";
     },
+    setTopics: async (repo, names) => {
+      log.push(["topics", repo, names]);
+    },
     findPerson: async (login) =>
       people.includes(login.toLowerCase()) ? { login: login.toLowerCase(), name: "Dev", avatarUrl: "" } : null,
     inviteDeveloper: async (repo, login) => {
@@ -148,6 +174,9 @@ const fakeGithub = ({ existing = [], failGenerate = false, failInvite = false, p
     },
   };
 };
+
+const ISSUE = "https://github.com/virtual-labs/engineers-forum/issues/1235";
+const common = { labName: "Data Structures Lab", issueUrl: ISSUE };
 
 const reqWith = (ops, { body = {}, query = {}, params = {}, login = "admin-one" } = {}) => ({
   body,
@@ -184,19 +213,24 @@ test("creates the repository, the dev and testing branches, and invites the deve
   const gh = fakeGithub();
   const res = fakeRes();
   await repos.createExperiment(
-    reqWith(gh, { body: { title: "Bubble Sort", institute: "IIITH", developer: "@Dev-Person" } }),
+    reqWith(gh, { body: { ...common, title: "Bubble Sort", institute: "IIITH", developers: "@Dev-Person, second-dev", topics: "IIITH, Phase 4" } }),
     res
   );
   assert.equal(res.statusCode, 201);
   assert.equal(res.body.request.status, "created");
   assert.equal(res.body.request.repoUrl, "https://github.com/virtual-labs/exp-bubble-sort-iiith");
-  assert.equal(res.body.request.developer, "dev-person");
+  assert.deepEqual(res.body.request.developers, ["dev-person", "second-dev"]);
+  assert.deepEqual(res.body.request.topics, ["iiith", "phase-4"]);
+  assert.equal(res.body.request.issueUrl, ISSUE);
+  assert.equal(res.body.request.labName, "Data Structures Lab");
   assert.deepEqual(gh.log, [
-    ["generate", "ph3-exp-template", "exp-bubble-sort-iiith", "Bubble Sort - Virtual Labs experiment (IIITH)"],
+    ["generate", "ph3-exp-template", "exp-bubble-sort-iiith", "This experiment belongs to Data Structures Lab . Full Name: Bubble Sort"],
     ["wait", "exp-bubble-sort-iiith", "main"],
     ["branch", "exp-bubble-sort-iiith", "dev", "abc123"],
     ["branch", "exp-bubble-sort-iiith", "testing", "abc123"],
+    ["topics", "exp-bubble-sort-iiith", ["iiith", "phase-4"]],
     ["invite", "exp-bubble-sort-iiith", "dev-person"],
+    ["invite", "exp-bubble-sort-iiith", "second-dev"],
   ]);
   const list = fakeRes();
   await repos.listRequests(reqWith(gh), list);
@@ -207,7 +241,7 @@ test("creates the repository, the dev and testing branches, and invites the deve
 test("refuses a name that already exists on GitHub, and records it", { skip }, async () => {
   const gh = fakeGithub({ existing: ["exp-bubble-sort-iiith"] });
   await assert.rejects(
-    repos.createExperiment(reqWith(gh, { body: { title: "Bubble Sort", institute: "IIITH" } }), fakeRes()),
+    repos.createExperiment(reqWith(gh, { body: { ...common, title: "Bubble Sort", institute: "IIITH" } }), fakeRes()),
     { statusCode: 409 }
   );
   assert.equal(gh.log.length, 0);
@@ -217,9 +251,9 @@ test("refuses a name that already exists on GitHub, and records it", { skip }, a
 
 test("a second request for the same name is refused while the first is live", { skip }, async () => {
   const gh = fakeGithub();
-  await repos.createExperiment(reqWith(gh, { body: { title: "Bubble Sort", institute: "IIITH" } }), fakeRes());
+  await repos.createExperiment(reqWith(gh, { body: { ...common, title: "Bubble Sort", institute: "IIITH" } }), fakeRes());
   await assert.rejects(
-    repos.createExperiment(reqWith(gh, { body: { title: "bubble sort", institute: "iiith" } }), fakeRes()),
+    repos.createExperiment(reqWith(gh, { body: { ...common, title: "bubble sort", institute: "iiith" } }), fakeRes()),
     { statusCode: 409 }
   );
 });
@@ -227,19 +261,19 @@ test("a second request for the same name is refused while the first is live", { 
 test("when the template step fails nothing is created and the request is failed", { skip }, async () => {
   const gh = fakeGithub({ failGenerate: true });
   await assert.rejects(
-    repos.createExperiment(reqWith(gh, { body: { title: "Merge Sort", institute: "IIITH" } }), fakeRes()),
+    repos.createExperiment(reqWith(gh, { body: { ...common, title: "Merge Sort", institute: "IIITH" } }), fakeRes()),
     { statusCode: 502, message: /Nothing was created/ }
   );
   const { rows } = await pool.query("select status from repo_requests");
   assert.equal(rows[0].status, "failed");
   // The name can be tried again after a failure.
-  await repos.createExperiment(reqWith(fakeGithub(), { body: { title: "Merge Sort", institute: "IIITH" } }), fakeRes());
+  await repos.createExperiment(reqWith(fakeGithub(), { body: { ...common, title: "Merge Sort", institute: "IIITH" } }), fakeRes());
 });
 
 test("a failed invite leaves the repository and reports it as partial", { skip }, async () => {
   const res = fakeRes();
   await repos.createExperiment(
-    reqWith(fakeGithub({ failInvite: true }), { body: { title: "Quick Sort", institute: "NITK", developer: "dev-person" } }),
+    reqWith(fakeGithub({ failInvite: true }), { body: { ...common, title: "Quick Sort", institute: "NITK", developers: ["dev-person"] } }),
     res
   );
   assert.equal(res.body.request.status, "partial");
@@ -249,7 +283,7 @@ test("a failed invite leaves the repository and reports it as partial", { skip }
 test("an unknown developer is refused before anything is created", { skip }, async () => {
   const gh = fakeGithub();
   await assert.rejects(
-    repos.createExperiment(reqWith(gh, { body: { title: "Heap Sort", institute: "IITB", developer: "nobody-here" } }), fakeRes()),
+    repos.createExperiment(reqWith(gh, { body: { ...common, title: "Heap Sort", institute: "IITB", developers: "dev-person, nobody-here" } }), fakeRes()),
     { statusCode: 400, message: /No GitHub user/ }
   );
   assert.equal(gh.log.length, 0);
@@ -257,29 +291,69 @@ test("an unknown developer is refused before anything is created", { skip }, asy
   assert.equal(rows[0].n, 0);
 });
 
-test("limits each person to 10 repositories an hour", { skip }, async () => {
-  for (let i = 0; i < 10; i += 1) {
-    await repos.createExperiment(reqWith(fakeGithub(), { body: { title: `Sorting ${i}`, institute: "IITK" } }), fakeRes());
+test("limits each person to 30 repositories an hour", { skip }, async () => {
+  for (let i = 0; i < 30; i += 1) {
+    await repos.createExperiment(reqWith(fakeGithub(), { body: { ...common, title: `Sorting ${i}`, institute: "IITK" } }), fakeRes());
   }
   await assert.rejects(
-    repos.createExperiment(reqWith(fakeGithub(), { body: { title: "Sorting 10", institute: "IITK" } }), fakeRes()),
+    repos.createExperiment(reqWith(fakeGithub(), { body: { ...common, title: "Sorting 30", institute: "IITK" } }), fakeRes()),
     { statusCode: 429 }
   );
   // Someone else can still create.
-  await repos.createExperiment(reqWith(fakeGithub(), { body: { title: "Sorting 10", institute: "IITK" }, login: "admin-two" }), fakeRes());
+  await repos.createExperiment(reqWith(fakeGithub(), { body: { ...common, title: "Sorting 30", institute: "IITK" }, login: "admin-two" }), fakeRes());
 });
 
-test("the name check reports invalid, taken and free names", { skip }, async () => {
+test("the list check reports free, taken, repeated and invalid rows, and creates nothing", { skip }, async () => {
   const gh = fakeGithub({ existing: ["exp-bubble-sort-iiith"] });
-  const taken = fakeRes();
-  await repos.checkExperimentName(reqWith(gh, { query: { title: "Bubble Sort", institute: "IIITH" } }), taken);
-  assert.equal(taken.body.available, false);
-  const free = fakeRes();
-  await repos.checkExperimentName(reqWith(gh, { query: { title: "Bubble Sort", institute: "IITB" } }), free);
-  assert.deepEqual([free.body.available, free.body.repoName], [true, "exp-bubble-sort-iitb"]);
-  const bad = fakeRes();
-  await repos.checkExperimentName(reqWith(gh, { query: { title: "x", shortName: "Bad Name", institute: "IITB" } }), bad);
-  assert.equal(bad.body.valid, false);
+  const res = fakeRes();
+  await repos.checkExperimentList(
+    reqWith(gh, {
+      body: {
+        institute: "IIITH",
+        labName: "Data Structures Lab",
+        topics: "iiith, Phase 4",
+        experiments: [
+          { title: "Bubble Sort" },
+          { title: "Merge Sort" },
+          { title: "merge sort!" },
+          { title: "x", shortName: "Bad Name" },
+          { title: "Quick Sort", shortName: "qsort" },
+        ],
+      },
+    }),
+    res
+  );
+  const rows = res.body.rows;
+  assert.deepEqual(rows.map((r) => [r.valid, r.available, r.repoName]), [
+    [true, false, "exp-bubble-sort-iiith"],
+    [true, true, "exp-merge-sort-iiith"],
+    [false, undefined, "exp-merge-sort-iiith"],
+    [false, undefined, undefined],
+    [true, true, "exp-qsort-iiith"],
+  ]);
+  assert.match(rows[2].problem, /Same name as row 2/);
+  assert.equal(rows[1].description, "This experiment belongs to Data Structures Lab . Full Name: Merge Sort");
+  assert.deepEqual(res.body.topics, ["iiith", "phase-4"]);
+  assert.equal(gh.log.length, 0);
+  const tooMany = Array.from({ length: 21 }, (_, i) => ({ title: `Exp ${i}` }));
+  await assert.rejects(
+    repos.checkExperimentList(reqWith(gh, { body: { institute: "IIITH", labName: "L", experiments: tooMany } }), fakeRes()),
+    { statusCode: 400, message: /at most 20/ }
+  );
+});
+
+test("lab name and issue link are required, and topics must follow GitHub's rules", { skip }, async () => {
+  const gh = fakeGithub();
+  const tries = [
+    [{ title: "A Exp", institute: "IITK", issueUrl: ISSUE }, /lab name/],
+    [{ title: "A Exp", institute: "IITK", labName: "L" }, /issue/],
+    [{ title: "A Exp", institute: "IITK", labName: "L", issueUrl: "https://example.com/issues/1" }, /issue link/],
+    [{ title: "A Exp", institute: "IITK", labName: "L", issueUrl: ISSUE, topics: "ok, ###" }, /not a usable topic/],
+  ];
+  for (const [body, message] of tries) {
+    await assert.rejects(repos.createExperiment(reqWith(gh, { body }), fakeRes()), { statusCode: 400, message });
+  }
+  assert.equal(gh.log.length, 0);
 });
 
 test("nothing secret is ever logged, and settings are reported by name only", { skip }, async () => {
@@ -290,8 +364,8 @@ test("nothing secret is ever logged, and settings are reported by name only", { 
   process.env.GITHUB_APP_ID = "99";
   process.env.GITHUB_APP_PRIVATE_KEY = SECRET;
   try {
-    await repos.createExperiment(reqWith(fakeGithub(), { body: { title: "Logged One", institute: "IITR" } }), fakeRes());
-    await repos.createExperiment(reqWith(fakeGithub({ failGenerate: true }), { body: { title: "Logged Two", institute: "IITR" } }), fakeRes()).catch(() => {});
+    await repos.createExperiment(reqWith(fakeGithub(), { body: { ...common, title: "Logged One", institute: "IITR" } }), fakeRes());
+    await repos.createExperiment(reqWith(fakeGithub({ failGenerate: true }), { body: { ...common, title: "Logged Two", institute: "IITR" } }), fakeRes()).catch(() => {});
     const status = fakeRes();
     await repos.getStatus({ app: { get: () => undefined } }, status);
     assert.ok(!JSON.stringify(status.body).includes(SECRET));
@@ -309,7 +383,7 @@ test("without the App settings, creation says what is missing", { skip }, async 
   delete process.env.GITHUB_APP_PRIVATE_KEY;
   try {
     await assert.rejects(
-      repos.createExperiment(reqWith(undefined, { body: { title: "No Setup", institute: "IITG" } }), fakeRes()),
+      repos.createExperiment(reqWith(undefined, { body: { ...common, title: "No Setup", institute: "IITG" } }), fakeRes()),
       { statusCode: 503, message: /GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY/ }
     );
   } finally {
@@ -341,6 +415,10 @@ test("makes exactly the calls repository creation needs, and no others", async (
       const { ref } = JSON.parse(options.body);
       return ref === "refs/heads/testing" ? answer(422, { message: "Reference already exists" }) : answer(201, {});
     }
+    if (call === "PUT /repos/virtual-labs/exp-a-iiith/topics") {
+      assert.deepEqual(JSON.parse(options.body), { names: ["iitk", "phase-4"] });
+      return answer(200, { names: ["iitk", "phase-4"] });
+    }
     if (call === "GET /users/ghost-user") return answer(404, { message: "Not Found" });
     if (call.startsWith("PUT /repos/virtual-labs/exp-a-iiith/collaborators/")) {
       assert.deepEqual(JSON.parse(options.body), { permission: "push" });
@@ -356,6 +434,7 @@ test("makes exactly the calls repository creation needs, and no others", async (
   assert.equal(sha, "c0ffee");
   assert.equal(await ops.createBranch("exp-a-iiith", "dev", sha), "created");
   assert.equal(await ops.createBranch("exp-a-iiith", "testing", sha), "exists");
+  await ops.setTopics("exp-a-iiith", ["iitk", "phase-4"]);
   assert.equal(await ops.findPerson("ghost-user"), null);
   await ops.inviteDeveloper("exp-a-iiith", "dev-person");
   assert.ok(calls.every((c) => !c.startsWith("DELETE") && !c.startsWith("PATCH")));

@@ -1656,3 +1656,71 @@ div[role="row"]:hover {
   color: var(--vl-muted);
   font-size: 12px;
 }
+
+.repo-list {
+  min-height: 150px;
+  resize: vertical;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.repo-people {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.repo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--vl-border);
+  border-radius: 999px;
+  background-color: var(--vl-surface);
+  color: var(--vl-text);
+  font-size: 13px;
+}
+
+.repo-chip img {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+
+.repo-chip.good {
+  border-color: #a5d6a7;
+  background-color: #f1f8f1;
+}
+
+.repo-chip.bad {
+  border-color: #f3b4b4;
+  background-color: #fdf1f1;
+  color: var(--vl-red);
+}
+
+.repo-topic {
+  display: inline-block;
+  margin: 0 6px 4px 0;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background-color: var(--vl-sec-bg);
+  color: var(--vl-navy);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.repo-short {
+  min-width: 180px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.repo-rows td {
+  vertical-align: top;
+}
+
+.vl-section-head .btn-p {
+  margin-left: auto;
+}

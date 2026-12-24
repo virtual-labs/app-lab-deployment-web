@@ -5,14 +5,15 @@ const { StatusCodes } = require("http-status-codes");
 const { BadRequestError, CustomAPIError } = require("../errors");
 const { createAppAuth, missingSettings } = require("../github/app-auth");
 const { createRepoOps } = require("../github/repo-ops");
-const { INSTITUTES, buildExperimentRepo } = require("../github/repo-names");
+const { INSTITUTES, buildExperimentRepo, parseTopics, parseIssueUrl, MAX_LIST } = require("../github/repo-names");
 const { isGithubLogin } = require("../db/users");
 const requests = require("../db/repo-requests");
 
 const EXPERIMENT_TEMPLATE = () => process.env.EXPERIMENT_TEMPLATE_REPO || "ph3-exp-template";
 const EXTRA_BRANCHES = ["dev", "testing"];
-const PER_PERSON_PER_HOUR = 10;
-const EVERYONE_PER_HOUR = 30;
+const PER_PERSON_PER_HOUR = 30;
+const EVERYONE_PER_HOUR = 60;
+const MAX_DEVELOPERS = 5;
 
 const httpError = (statusCode, message) => {
   const error = new CustomAPIError(message);
@@ -55,36 +56,64 @@ const getStatus = async (req, res) => {
     owner: process.env.GITHUB_OWNER || null,
     experimentTemplate: EXPERIMENT_TEMPLATE(),
     branches: ["main", ...EXTRA_BRANCHES],
-    limits: { perPersonPerHour: PER_PERSON_PER_HOUR, everyonePerHour: EVERYONE_PER_HOUR },
+    limits: { perPersonPerHour: PER_PERSON_PER_HOUR, everyonePerHour: EVERYONE_PER_HOUR, perList: MAX_LIST },
   });
 };
 
 const getOptions = async (req, res) => {
-  const labs = await requests.listLabChoices();
   res.status(StatusCodes.OK).json({
     institutes: Object.entries(INSTITUTES).map(([code, v]) => ({ code, name: v.name, suffix: v.suffix })),
-    labs,
   });
 };
 
-// Builds and checks the name, and says whether it is free on GitHub.
-const checkExperimentName = async (req, res) => {
-  const built = buildExperimentRepo({
-    title: req.query.title,
-    shortName: req.query.shortName,
-    institute: req.query.institute,
-  });
-  if (!built.ok) {
-    return res.status(StatusCodes.OK).json({ valid: false, problem: built.problem });
+// Checks a whole list before anything is created: each row's name and
+// description, repeats within the list, and whether the name is free on
+// GitHub. Nothing is created here.
+const checkExperimentList = async (req, res) => {
+  const body = req.body || {};
+  const rows = Array.isArray(body.experiments) ? body.experiments : [];
+  if (rows.length === 0) throw new BadRequestError("Enter at least one experiment");
+  if (rows.length > MAX_LIST) throw new BadRequestError(`One list can have at most ${MAX_LIST} experiments`);
+  const topics = parseTopics(body.topics);
+  const ops = getOps(req);
+  const seen = new Map();
+  const results = [];
+  for (const [index, row] of rows.entries()) {
+    const built = buildExperimentRepo({
+      title: row && row.title,
+      shortName: row && row.shortName,
+      institute: body.institute,
+      labName: body.labName,
+    });
+    if (!built.ok) {
+      results.push({ index, valid: false, problem: built.problem });
+      continue;
+    }
+    const key = built.repoName.toLowerCase();
+    if (seen.has(key)) {
+      results.push({
+        index,
+        valid: false,
+        repoName: built.repoName,
+        problem: `Same name as row ${seen.get(key) + 1}: change one of the short names`,
+      });
+      continue;
+    }
+    seen.set(key, index);
+    results.push({ index, valid: true, repoName: built.repoName, shortName: built.shortName, description: built.description });
   }
-  const exists = await getOps(req).repoExists(built.repoName);
-  return res.status(StatusCodes.OK).json({
-    valid: true,
-    available: !exists,
-    repoName: built.repoName,
-    description: built.description,
-    problem: exists ? `${built.repoName} already exists in ${process.env.GITHUB_OWNER}` : null,
-  });
+  // Ask GitHub about the valid names, a few at a time.
+  const toCheck = results.filter((r) => r.valid);
+  for (let i = 0; i < toCheck.length; i += 5) {
+    await Promise.all(
+      toCheck.slice(i, i + 5).map(async (r) => {
+        const exists = await ops.repoExists(r.repoName);
+        r.available = !exists;
+        if (exists) r.problem = `${r.repoName} already exists in ${process.env.GITHUB_OWNER}`;
+      })
+    );
+  }
+  res.status(StatusCodes.OK).json({ rows: results, topics: topics.ok ? topics.topics : null, topicsProblem: topics.ok ? null : topics.problem });
 };
 
 const readLogin = (value) => {
@@ -92,6 +121,18 @@ const readLogin = (value) => {
   if (!login) return "";
   if (!isGithubLogin(login)) throw new BadRequestError("Enter a GitHub user name, for example octocat");
   return login;
+};
+
+// Primary and secondary handles: a list, or text with commas.
+const readDevelopers = (value) => {
+  const parts = Array.isArray(value) ? value : String(value || "").split(",");
+  const logins = [];
+  for (const part of parts.slice(0, 50)) {
+    const login = readLogin(part);
+    if (login && !logins.some((l) => l.toLowerCase() === login.toLowerCase())) logins.push(login);
+  }
+  if (logins.length > MAX_DEVELOPERS) throw new BadRequestError(`At most ${MAX_DEVELOPERS} developers can be invited`);
+  return logins;
 };
 
 // Confirms the developer's GitHub account before they are invited.
@@ -113,17 +154,14 @@ const createExperiment = async (req, res) => {
     title: body.title,
     shortName: body.shortName,
     institute: body.institute,
+    labName: body.labName,
   });
   if (!built.ok) throw new BadRequestError(built.problem);
-
-  let lab = null;
-  if (body.labId !== undefined && body.labId !== null && body.labId !== "") {
-    const labId = Number(body.labId);
-    if (!Number.isSafeInteger(labId) || labId <= 0) throw new BadRequestError("Choose a lab from the list");
-    lab = await requests.findLabById(labId);
-    if (!lab) throw new BadRequestError("That lab is not in the lab list");
-  }
-  const developer = readLogin(body.developer);
+  const issue = parseIssueUrl(body.issueUrl);
+  if (!issue.ok) throw new BadRequestError(issue.problem);
+  const topics = parseTopics(body.topics);
+  if (!topics.ok) throw new BadRequestError(topics.problem);
+  const developers = readDevelopers(body.developers);
   const me = req.appUser.login;
   const ops = getOps(req);
 
@@ -136,11 +174,12 @@ const createExperiment = async (req, res) => {
     );
   }
 
-  let person = null;
-  if (developer) {
-    person = await ops.findPerson(developer);
-    if (!person) throw new BadRequestError(`No GitHub user named ${developer}`);
+  const people = [];
+  for (const login of developers) {
+    const person = await ops.findPerson(login);
+    if (!person) throw new BadRequestError(`No GitHub user named ${login}`);
     if (person.notPerson) throw new BadRequestError(`${person.login} is not a person's GitHub account`);
+    people.push(person);
   }
 
   const template = EXPERIMENT_TEMPLATE();
@@ -149,10 +188,12 @@ const createExperiment = async (req, res) => {
     repoName: built.repoName,
     title: built.title,
     institute: built.institute,
-    labId: lab ? lab.id : null,
     template,
-    developer: person ? person.login : null,
+    developers: people.map((p) => p.login),
     requestedBy: me,
+    issueUrl: issue.url,
+    labName: built.labName,
+    topics: topics.topics,
   });
   if (!request) {
     throw httpError(StatusCodes.CONFLICT, `${built.repoName} is already being created or was created from this app`);
@@ -179,8 +220,9 @@ const createExperiment = async (req, res) => {
     throw httpError(StatusCodes.BAD_GATEWAY, `Nothing was created. ${error.message}`);
   }
 
-  // 3. The dev and testing branches, then 4. the developer's invite. The
-  // repository exists by now, so a problem here is reported, not undone.
+  // 3. The dev and testing branches, 4. the topics, then 5. the developers'
+  // invites. The repository exists by now, so a problem here is reported,
+  // not undone.
   const problems = [];
   try {
     const sha = await ops.waitForBranch(built.repoName, created.defaultBranch);
@@ -194,11 +236,18 @@ const createExperiment = async (req, res) => {
   } catch (error) {
     problems.push(`${error.message}; the dev and testing branches were not created`);
   }
-  if (person) {
+  if (topics.topics.length) {
+    try {
+      await ops.setTopics(built.repoName, topics.topics);
+    } catch (error) {
+      problems.push(error.message);
+    }
+  }
+  for (const person of people) {
     try {
       await ops.inviteDeveloper(built.repoName, person.login);
     } catch (error) {
-      problems.push(error.message);
+      problems.push(`${error.message} (${person.login})`);
     }
   }
 
@@ -212,7 +261,7 @@ const createExperiment = async (req, res) => {
 module.exports = {
   getStatus,
   getOptions,
-  checkExperimentName,
+  checkExperimentList,
   checkDeveloper,
   listRequests,
   createExperiment,

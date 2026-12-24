@@ -68,13 +68,26 @@ Vercel.
 ## Create Repo (GitHub App for creating repositories)
 
 The **Create Repo** page (admins only) creates experiment repositories in the
-organization: `exp-<short-name>-<institute>`, public, from
-`ph3-exp-template`, with `main`, `dev` and `testing` branches, and optionally
-invites the experiment's developer with **write** access (never admin). The
-server builds and checks every name; a repository is never changed or
-deleted from the app. Each person can create 10 an hour, and everyone
-together 30. Every request, including failures, is kept in the
-`repo_requests` table (migration `006_repo_requests`) and listed on the page.
+organization from a forum request (an issue in `engineers-forum`). Paste the
+list of experiment names, one per line, with the issue link, institute, Lab
+Name, topics, and the primary and secondary GitHub handles. The page checks
+the whole list first (names, repeats within the list, names already taken),
+then creates the repositories one after another, showing each one's result.
+One list can hold up to 20 experiments.
+
+Each repository is:
+
+- named `exp-<short-name>-<institute>`; DLBG repositories end in `-dei`
+- public, from `ph3-exp-template`, with `main`, `dev` and `testing` branches
+- described as `This experiment belongs to <Lab Name> . Full Name: <Experiment Name>`
+- given the topics entered (the same for the whole list)
+- shared with every listed handle with **write** access (never admin)
+
+The server builds and checks every name; a repository is never changed or
+deleted from the app. Each person can create 30 an hour, and everyone
+together 60. Every request, including failures, is kept in the
+`repo_requests` table with its issue link (migrations `006` and `007`) and
+listed on the page.
 
 The calls are made by a GitHub App, not by the signed-in person's token. The
 App's private key lives only in Vercel's Production settings; it is never in
@@ -87,7 +100,7 @@ the repository, never sent to the browser, and never written to the logs.
    - Name: for example `Virtual Labs Repo Creator`. Homepage URL: the Vercel site.
    - **Webhook**: untick **Active** (the app does not use webhooks).
    - **Repository permissions**: **Administration: Read and write** (create
-     repositories, invite the developer), **Contents: Read and write** (make
+     repositories, set topics, invite the developers), **Contents: Read and write** (make
      the `dev` and `testing` branches). **Metadata: Read-only** is added by
      GitHub. Leave every other permission, including all **Organization
      permissions** and **Workflows**, at **No access**.
