@@ -82,11 +82,26 @@ Each repository is:
 - described as `This experiment belongs to <Lab Name> . Full Name: <Experiment Name>`
 - given the topics entered (the same for the whole list)
 - shared with every listed handle with **write** access (never admin)
+- given the website link `https://virtual-labs.github.io/<repository>/` in its About section
+
+GitHub Pages is published from the `gh-pages` branch, which the template's
+deployment workflow makes the first time it runs. If the branch is already
+there when the repository is created, Pages is switched on straight away.
+Otherwise use **Set up Pages** on the repository's row in the history (or
+**Set up Pages for N waiting** for all of them) once the workflow has run.
+The app only ever switches Pages on, from `gh-pages`, for repositories it
+created; it never switches Pages off or sets a custom domain.
+
+When a list is created, the page shows a draft comment for the forum issue:
+the experiment names and repository links, and who was given write access.
+The app does not post it. **Copy and open the issue** copies the draft and
+opens the issue; paste it in the comment box, check it, and choose
+**Comment** yourself.
 
 The server builds and checks every name; a repository is never changed or
 deleted from the app. Each person can create 30 an hour, and everyone
 together 60. Every request, including failures, is kept in the
-`repo_requests` table with its issue link (migrations `006` and `007`) and
+`repo_requests` table with its issue link (migrations `006` to `008`) and
 listed on the page.
 
 The calls are made by a GitHub App, not by the signed-in person's token. The
@@ -100,8 +115,9 @@ the repository, never sent to the browser, and never written to the logs.
    - Name: for example `Virtual Labs Repo Creator`. Homepage URL: the Vercel site.
    - **Webhook**: untick **Active** (the app does not use webhooks).
    - **Repository permissions**: **Administration: Read and write** (create
-     repositories, set topics, invite the developers), **Contents: Read and write** (make
-     the `dev` and `testing` branches). **Metadata: Read-only** is added by
+     repositories, set topics and the website link, invite the developers),
+     **Contents: Read and write** (make the `dev` and `testing` branches),
+     **Pages: Read and write** (switch on GitHub Pages from `gh-pages`). **Metadata: Read-only** is added by
      GitHub. Leave every other permission, including all **Organization
      permissions** and **Workflows**, at **No access**.
    - **Where can this GitHub App be installed?**: **Only on this account**.

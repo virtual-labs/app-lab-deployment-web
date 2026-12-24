@@ -1,6 +1,8 @@
 // The GitHub calls behind repository creation, made with the GitHub App's
-// installation token. Kept to what creation needs: there is deliberately no
-// call here that changes or deletes an existing repository.
+// installation token. Kept to what creation needs: nothing here deletes a
+// repository, switches Pages off or sets a custom domain, and the only
+// settings changed (website link, Pages) are changed on repositories the app
+// created (see controllers/repos.js).
 const { Octokit } = require("@octokit/rest");
 const { describeGithubError } = require("./app-auth");
 
@@ -95,6 +97,38 @@ const createRepoOps = ({ owner, getToken, sleep = wait, fetch }) => {
     }
   };
 
+  // true if the branch exists.
+  const branchExists = async (repo, branch) => {
+    try {
+      await (await client()).repos.getBranch({ owner, repo, branch });
+      return true;
+    } catch (error) {
+      if (error.status === 404) return false;
+      throw new GithubCallError(`Looking for the ${branch} branch`, error);
+    }
+  };
+
+  // The Website field in the repository's About section. Only used on a
+  // repository the app has just created, or one it created earlier.
+  const setHomepage = (repo, url) =>
+    step("Setting the website link", async (octokit) => {
+      await octokit.repos.update({ owner, repo, homepage: url });
+    });
+
+  // Switches GitHub Pages on, published from the gh-pages branch. If Pages
+  // is already on, it is left exactly as it is. Returns the site address.
+  const enablePages = (repo) =>
+    step("Switching on GitHub Pages", async (octokit) => {
+      try {
+        const { data } = await octokit.repos.createPagesSite({ owner, repo, source: { branch: "gh-pages", path: "/" } });
+        return { url: data.html_url, already: false };
+      } catch (error) {
+        if (error.status !== 409) throw error;
+        const { data } = await octokit.repos.getPages({ owner, repo });
+        return { url: data.html_url, already: true };
+      }
+    });
+
   // Sets the topics shown in the repository's About section.
   const setTopics = (repo, names) =>
     step("Adding the topics", async (octokit) => {
@@ -107,7 +141,18 @@ const createRepoOps = ({ owner, getToken, sleep = wait, fetch }) => {
       await octokit.repos.addCollaborator({ owner, repo, username: login, permission: "push" });
     });
 
-  return { repoExists, generateFromTemplate, waitForBranch, createBranch, setTopics, findPerson, inviteDeveloper };
+  return {
+    repoExists,
+    generateFromTemplate,
+    waitForBranch,
+    createBranch,
+    branchExists,
+    setHomepage,
+    enablePages,
+    setTopics,
+    findPerson,
+    inviteDeveloper,
+  };
 };
 
 module.exports = { createRepoOps, GithubCallError };

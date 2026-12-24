@@ -169,7 +169,7 @@ const fakeRes = () => {
 const SECRET = "ghs_THIS_MUST_NEVER_BE_LOGGED";
 
 // A pretend GitHub that records what was asked of it.
-const fakeGithub = ({ existing = [], failGenerate = false, failInvite = false, people = ["dev-person", "second-dev"] } = {}) => {
+const fakeGithub = ({ existing = [], failGenerate = false, failInvite = false, people = ["dev-person", "second-dev"], ghPages = [], pagesOn = [] } = {}) => {
   const made = new Set(existing);
   const log = [];
   return {
@@ -188,6 +188,14 @@ const fakeGithub = ({ existing = [], failGenerate = false, failInvite = false, p
     createBranch: async (repo, branch, sha) => {
       log.push(["branch", repo, branch, sha]);
       return "created";
+    },
+    branchExists: async (repo, branch) => branch === "gh-pages" && ghPages.includes(repo),
+    setHomepage: async (repo, url) => {
+      log.push(["homepage", repo, url]);
+    },
+    enablePages: async (repo) => {
+      log.push(["pages", repo]);
+      return { url: `https://virtual-labs.github.io/${repo}/`, already: pagesOn.includes(repo) };
     },
     setTopics: async (repo, names) => {
       log.push(["topics", repo, names]);
@@ -249,11 +257,13 @@ test("creates the repository, the dev and testing branches, and invites the deve
   assert.deepEqual(res.body.request.topics, ["iiith", "phase-4"]);
   assert.equal(res.body.request.issueUrl, ISSUE);
   assert.equal(res.body.request.labName, "Data Structures Lab");
+  assert.equal(res.body.request.pagesUrl, null); // no gh-pages yet
   assert.deepEqual(gh.log, [
     ["generate", "ph3-exp-template", "exp-bubble-sort-iiith", "This experiment belongs to Data Structures Lab . Full Name: Bubble Sort"],
     ["wait", "exp-bubble-sort-iiith", "main"],
     ["branch", "exp-bubble-sort-iiith", "dev", "abc123"],
     ["branch", "exp-bubble-sort-iiith", "testing", "abc123"],
+    ["homepage", "exp-bubble-sort-iiith", "https://virtual-labs.github.io/exp-bubble-sort-iiith/"],
     ["topics", "exp-bubble-sort-iiith", ["iiith", "phase-4"]],
     ["invite", "exp-bubble-sort-iiith", "dev-person"],
     ["invite", "exp-bubble-sort-iiith", "second-dev"],
@@ -382,6 +392,55 @@ test("lab name and issue link are required, and topics must follow GitHub's rule
   assert.equal(gh.log.length, 0);
 });
 
+test("Pages is switched on at creation when gh-pages already exists", { skip }, async () => {
+  const gh = fakeGithub({ ghPages: ["exp-optics-lab-iitr"] });
+  const res = fakeRes();
+  await repos.createExperiment(reqWith(gh, { body: { ...common, title: "Optics Lab", institute: "IITR" } }), res);
+  assert.ok(gh.log.some((l) => l[0] === "pages" && l[1] === "exp-optics-lab-iitr"));
+  assert.equal(res.body.request.pagesUrl, "https://virtual-labs.github.io/exp-optics-lab-iitr/");
+  assert.ok(res.body.request.pagesEnabledAt);
+});
+
+test("Set up Pages works only for repositories this app created, once gh-pages exists", { skip }, async () => {
+  const made = fakeRes();
+  await repos.createExperiment(reqWith(fakeGithub(), { body: { ...common, title: "Lens Maker", institute: "IITR" } }), made);
+  const id = made.body.request.id;
+
+  // No gh-pages branch yet: refused with a clear message, nothing switched on.
+  const early = fakeGithub();
+  await assert.rejects(
+    repos.setupPages(reqWith(early, { params: { id: String(id) } }), fakeRes()),
+    { statusCode: 409, message: /no gh-pages branch yet/ }
+  );
+  assert.equal(early.log.length, 0);
+
+  // Once it exists, Pages is switched on and saved.
+  const later = fakeGithub({ ghPages: ["exp-lens-maker-iitr"] });
+  const res = fakeRes();
+  await repos.setupPages(reqWith(later, { params: { id: String(id) } }), res);
+  assert.deepEqual(later.log, [
+    ["pages", "exp-lens-maker-iitr"],
+    ["homepage", "exp-lens-maker-iitr", "https://virtual-labs.github.io/exp-lens-maker-iitr/"],
+  ]);
+  assert.equal(res.body.request.pagesUrl, "https://virtual-labs.github.io/exp-lens-maker-iitr/");
+
+  // A second time does nothing on GitHub.
+  const again = fakeGithub({ ghPages: ["exp-lens-maker-iitr"] });
+  const res2 = fakeRes();
+  await repos.setupPages(reqWith(again, { params: { id: String(id) } }), res2);
+  assert.equal(res2.body.already, true);
+  assert.equal(again.log.length, 0);
+
+  // Unknown ids and failed requests are refused.
+  await assert.rejects(repos.setupPages(reqWith(later, { params: { id: "999999" } }), fakeRes()), { statusCode: 404 });
+  await assert.rejects(repos.setupPages(reqWith(later, { params: { id: "abc" } }), fakeRes()), { statusCode: 400 });
+  await repos
+    .createExperiment(reqWith(fakeGithub({ failGenerate: true }), { body: { ...common, title: "Broken One", institute: "IITR" } }), fakeRes())
+    .catch(() => {});
+  const { rows } = await pool.query("select id from repo_requests where status = 'failed'");
+  await assert.rejects(repos.setupPages(reqWith(later, { params: { id: String(rows[0].id) } }), fakeRes()), { statusCode: 400 });
+});
+
 test("nothing secret is ever logged, and settings are reported by name only", { skip }, async () => {
   const lines = [];
   const saved = { log: console.log, error: console.error, warn: console.warn };
@@ -445,6 +504,16 @@ test("makes exactly the calls repository creation needs, and no others", async (
       assert.deepEqual(JSON.parse(options.body), { names: ["iitk", "phase-4"] });
       return answer(200, { names: ["iitk", "phase-4"] });
     }
+    if (call === "PATCH /repos/virtual-labs/exp-a-iiith") {
+      assert.deepEqual(JSON.parse(options.body), { homepage: "https://virtual-labs.github.io/exp-a-iiith/" });
+      return answer(200, {});
+    }
+    if (call === "GET /repos/virtual-labs/exp-a-iiith/branches/gh-pages") return answer(404, { message: "Branch not found" });
+    if (call === "POST /repos/virtual-labs/exp-a-iiith/pages") {
+      assert.deepEqual(JSON.parse(options.body), { source: { branch: "gh-pages", path: "/" } });
+      return answer(409, { message: "GitHub Pages is already enabled." });
+    }
+    if (call === "GET /repos/virtual-labs/exp-a-iiith/pages") return answer(200, { html_url: "https://virtual-labs.github.io/exp-a-iiith/" });
     if (call === "GET /users/ghost-user") return answer(404, { message: "Not Found" });
     if (call.startsWith("PUT /repos/virtual-labs/exp-a-iiith/collaborators/")) {
       assert.deepEqual(JSON.parse(options.body), { permission: "push" });
@@ -461,9 +530,14 @@ test("makes exactly the calls repository creation needs, and no others", async (
   assert.equal(await ops.createBranch("exp-a-iiith", "dev", sha), "created");
   assert.equal(await ops.createBranch("exp-a-iiith", "testing", sha), "exists");
   await ops.setTopics("exp-a-iiith", ["iitk", "phase-4"]);
+  await ops.setHomepage("exp-a-iiith", "https://virtual-labs.github.io/exp-a-iiith/");
+  assert.equal(await ops.branchExists("exp-a-iiith", "gh-pages"), false);
+  assert.deepEqual(await ops.enablePages("exp-a-iiith"), { url: "https://virtual-labs.github.io/exp-a-iiith/", already: true });
   assert.equal(await ops.findPerson("ghost-user"), null);
   await ops.inviteDeveloper("exp-a-iiith", "dev-person");
-  assert.ok(calls.every((c) => !c.startsWith("DELETE") && !c.startsWith("PATCH")));
+  // Nothing is deleted, and the only setting changed is the website link.
+  assert.ok(calls.every((c) => !c.startsWith("DELETE")));
+  assert.deepEqual(calls.filter((c) => c.startsWith("PATCH")), ["PATCH /repos/virtual-labs/exp-a-iiith"]);
   assert.deepEqual(calls[1], "POST /repos/virtual-labs/ph3-exp-template/generate");
 });
 

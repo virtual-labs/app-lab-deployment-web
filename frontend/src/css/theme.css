@@ -1724,3 +1724,22 @@ div[role="row"]:hover {
 .vl-section-head .btn-p {
   margin-left: auto;
 }
+
+.repo-hint-big {
+  font-size: 13px;
+}
+
+.repo-small {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.repo-exp-cell {
+  min-width: 240px;
+}
+
+.users-secondary-button.repo-pages-button {
+  padding: 4px 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}

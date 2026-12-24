@@ -21,6 +21,8 @@ const toRequest = (row) => ({
   status: row.status,
   repoUrl: row.repo_url,
   error: row.error,
+  pagesUrl: row.pages_url || null,
+  pagesEnabledAt: row.pages_enabled_at || null,
   createdAt: row.created_at,
   finishedAt: row.finished_at,
 });
@@ -83,6 +85,20 @@ const finishRequest = async (id, { status, repoUrl = null, error = null }, db = 
   return rows[0] ? toRequest(rows[0]) : null;
 };
 
+const findRequest = async (id, db = { query }) => {
+  const { rows } = await db.query("select * from repo_requests where id = $1", [id]);
+  return rows[0] ? toRequest(rows[0]) : null;
+};
+
+const savePages = async (id, url, db = { query }) => {
+  const { rows } = await db.query(
+    `update repo_requests set pages_url = $2, pages_enabled_at = coalesce(pages_enabled_at, now())
+      where id = $1 returning *`,
+    [id, url]
+  );
+  return rows[0] ? toRequest(rows[0]) : null;
+};
+
 const listRequests = async ({ limit = 100 } = {}, db = { query }) => {
   const { rows } = await db.query(
     `select r.*, l.lab_name as linked_lab_name
@@ -101,5 +117,7 @@ module.exports = {
   startRequest,
   finishRequest,
   listRequests,
+  findRequest,
+  savePages,
   toRequest,
 };

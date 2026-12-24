@@ -39,6 +39,24 @@ const parseList = (text) =>
     .map((line) => line.replace(LIST_MARKER, "").trim())
     .filter(Boolean);
 
+// The comment to paste in the forum issue once the repositories exist.
+const cellText = (text) => String(text || "").replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
+const buildIssueComment = ({ labName, rows, handles }) => {
+  const lines = [
+    `The experiment repositories for **${cellText(labName)}** have been created:`,
+    "",
+    "| S. No. | Experiment Name | Repository |",
+    "| --- | --- | --- |",
+    ...rows.map((r, i) => `| ${i + 1} | ${cellText(r.title)} | ${r.url} |`),
+  ];
+  if (handles.length) {
+    const names = handles.map((h) => `@${h}`);
+    const who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+    lines.push("", `Write access has been given to ${who}. Please accept the invitation from GitHub to start working on the repositories.`);
+  }
+  return lines.join("\n");
+};
+
 const splitHandles = (text) =>
   String(text || "")
     .split(",")
@@ -144,7 +162,7 @@ function CreateRepoPage() {
         )}
       </div>
 
-      <History requests={history} loading={loading} />
+      <History requests={history} loading={loading} onChanged={loadHistory} />
     </div>
   );
 }
@@ -173,6 +191,8 @@ function ExperimentForm({ status, options, onCreated }) {
   const [checkError, setCheckError] = React.useState("");
   const [running, setRunning] = React.useState(false);
   const [message, setMessage] = React.useState(null);
+  const [draft, setDraft] = React.useState("");
+  const [copied, setCopied] = React.useState("");
 
   const owner = status?.owner || "virtual-labs";
   const maxList = status?.limits?.perList || 20;
@@ -308,6 +328,7 @@ function ExperimentForm({ status, options, onCreated }) {
     setMessage(null);
     let made = 0;
     let stopped = "";
+    const results = {};
     for (const r of toCreate) {
       setRow(r.key, { state: "creating", note: "" });
       try {
@@ -322,6 +343,7 @@ function ExperimentForm({ status, options, onCreated }) {
         });
         const saved = response.data.request;
         setRow(r.key, { state: saved.status, note: saved.error || "", url: saved.repoUrl });
+        results[r.key] = { ...r, state: saved.status, url: saved.repoUrl };
         made += 1;
       } catch (error) {
         const code = error.response && error.response.status;
@@ -335,15 +357,38 @@ function ExperimentForm({ status, options, onCreated }) {
     }
     setRunning(false);
     onCreated().catch(() => {});
+    // Every repository of this list that exists now, in list order.
+    const done = rows
+      .map((x) => results[x.key] || x)
+      .filter((x) => ["created", "partial"].includes(x.state) && x.url);
+    setDraft(done.length ? buildIssueComment({ labName, rows: done, handles }) : "");
+    setCopied("");
     setMessage({
       type: stopped ? "error" : made === toCreate.length ? "ok" : "warn",
       text: stopped
         ? `Stopped after ${made} of ${toCreate.length}: ${stopped}`
+        : made === toCreate.length
+        ? `All ${made} created.`
         : `${made} of ${toCreate.length} created. Rows that failed show why; check them again to retry.`,
     });
   };
 
+  const copyDraft = async (andOpen) => {
+    // Open the tab first, while the click still counts, so it is not blocked.
+    const tab = andOpen ? window.open(issueUrl.trim(), "_blank") : null;
+    if (tab) tab.opener = null; // the issue page gets no handle back to this app
+    try {
+      await navigator.clipboard.writeText(draft);
+      setCopied(andOpen ? "Copied. Paste it in the comment box on the issue (Ctrl+V), check it, then choose Comment." : "Copied.");
+    } catch (error) {
+      setCopied("Could not copy by itself: select the text above and copy it (Ctrl+C).");
+    }
+    if (andOpen && !tab) setCopied((c) => `${c} The issue did not open: allow pop-ups for this site, or open it from the link.`);
+  };
+
   const clearAll = () => {
+    setDraft("");
+    setCopied("");
     setRows([]);
     setListText("");
     setMessage(null);
@@ -612,17 +657,91 @@ function ExperimentForm({ status, options, onCreated }) {
           {message.text}
         </div>
       )}
+
+      {draft && (
+        <section className="vl-section">
+          <div className="vl-section-head">
+            <h2 className="vl-section-title">
+              Comment for the issue <span className="vl-section-note">(draft, not posted)</span>
+            </h2>
+          </div>
+          <div className="vl-section-body flex flex-col gap-3">
+            <p className="repo-hint repo-hint-big">
+              Check and edit the draft here. Nothing is posted by the app: copy it, then paste it in the issue's comment
+              box and choose <strong>Comment</strong> yourself.
+            </p>
+            <textarea
+              className="filter-input repo-list repo-mono"
+              rows={Math.min(14, draft.split("\n").length + 1)}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              aria-label="Comment for the issue"
+            />
+            <div className="flex flex-row flex-wrap items-center gap-2">
+              <button type="button" className="btn-p" onClick={() => copyDraft(true)}>
+                Copy and open the issue
+              </button>
+              <button type="button" className="users-secondary-button" onClick={() => copyDraft(false)}>
+                Copy only
+              </button>
+              <a className="table-link" href={issueUrl.trim()} target="_blank" rel="noreferrer">
+                {issueUrl.trim().replace("https://github.com/", "")}
+              </a>
+            </div>
+            {copied && (
+              <div role="status" className="vl-message ok">
+                {copied}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
     </>
   );
 }
 
-function History({ requests, loading }) {
+function History({ requests, loading, onChanged }) {
+  const [pages, setPages] = React.useState({});
+  const [busyAll, setBusyAll] = React.useState(false);
+
+  const waiting = requests.filter((r) => ["created", "partial"].includes(r.status) && !r.pagesUrl);
+
+  const setupOne = async (r) => {
+    setPages((p) => ({ ...p, [r.id]: { busy: true } }));
+    try {
+      const response = await axios.post(`${REPOS_API}/requests/${r.id}/pages`);
+      setPages((p) => ({
+        ...p,
+        [r.id]: { ok: true, text: response.data.warning || (response.data.already ? "Pages was already on" : "Pages switched on") },
+      }));
+      return true;
+    } catch (error) {
+      setPages((p) => ({ ...p, [r.id]: { ok: false, text: errorText(error) } }));
+      return false;
+    }
+  };
+
+  const setupAll = async () => {
+    setBusyAll(true);
+    for (const r of waiting) {
+      // eslint-disable-next-line no-await-in-loop
+      await setupOne(r);
+    }
+    setBusyAll(false);
+    onChanged().catch(() => {});
+  };
+
   return (
     <section className="vl-section mx-6 mt-5 mb-10">
       <div className="vl-section-head">
         <h2 className="vl-section-title">
           Created from this app <span className="vl-section-note">({requests.length})</span>
         </h2>
+        {waiting.length > 0 && (
+          <button type="button" className="btn-p" onClick={setupAll} disabled={busyAll}>
+            {busyAll ? "Setting up Pages…" : `Set up Pages for ${waiting.length} waiting`}
+          </button>
+        )}
       </div>
       <div className="vl-section-body flush vl-table-wrap">
         <table className="w-full text-left users-table">
@@ -630,61 +749,91 @@ function History({ requests, loading }) {
             <tr>
               <th>When</th>
               <th>Repository</th>
-              <th>Experiment</th>
-              <th>Lab</th>
+              <th>Experiment and lab</th>
               <th>Developers</th>
               <th>Issue</th>
-              <th>Requested by</th>
               <th>Status</th>
+              <th>Pages</th>
             </tr>
           </thead>
           <tbody>
             {loading && (
               <tr>
-                <td colSpan={8} className="text-gray-500">Loading…</td>
+                <td colSpan={7} className="text-gray-500">Loading…</td>
               </tr>
             )}
             {!loading && requests.length === 0 && (
               <tr>
-                <td colSpan={8} className="text-gray-500">No repositories have been created from this app yet.</td>
+                <td colSpan={7} className="text-gray-500">No repositories have been created from this app yet.</td>
               </tr>
             )}
-            {requests.map((r) => (
-              <tr key={r.id}>
-                <td className="text-gray-600 whitespace-nowrap">{formatWhen(r.createdAt)}</td>
-                <td className="repo-mono whitespace-nowrap">
-                  {r.repoUrl ? (
-                    <a className="table-link" href={r.repoUrl} target="_blank" rel="noreferrer">
-                      {r.repoName}
-                    </a>
-                  ) : (
-                    r.repoName
-                  )}
-                </td>
-                <td>
-                  {r.title}
-                  <span className="text-gray-500"> · {r.institute}</span>
-                </td>
-                <td className="text-gray-600">{r.labName || ""}</td>
-                <td className="text-gray-600">{(r.developers || []).join(", ")}</td>
-                <td className="whitespace-nowrap">
-                  {r.issueUrl ? (
-                    <a className="table-link" href={r.issueUrl} target="_blank" rel="noreferrer">
-                      #{r.issueUrl.split("/").pop()}
-                    </a>
-                  ) : (
-                    ""
-                  )}
-                </td>
-                <td className="text-gray-600">{r.requestedBy}</td>
-                <td>
-                  <span className={`users-status repo-status ${r.status}`} title={r.error || undefined}>
-                    {STATUS_LABEL[r.status] || r.status}
-                  </span>
-                  {r.error && <div className="repo-error-text">{r.error}</div>}
-                </td>
-              </tr>
-            ))}
+            {requests.map((r) => {
+              const p = pages[r.id];
+              const canPages = ["created", "partial"].includes(r.status);
+              return (
+                <tr key={r.id}>
+                  <td className="text-gray-600 whitespace-nowrap">
+                    {formatWhen(r.createdAt)}
+                    <div className="repo-small">by {r.requestedBy}</div>
+                  </td>
+                  <td className="repo-mono whitespace-nowrap">
+                    {r.repoUrl ? (
+                      <a className="table-link" href={r.repoUrl} target="_blank" rel="noreferrer">
+                        {r.repoName}
+                      </a>
+                    ) : (
+                      r.repoName
+                    )}
+                  </td>
+                  <td className="repo-exp-cell">
+                    {r.title}
+                    <span className="text-gray-500"> · {r.institute}</span>
+                    {r.labName && <div className="repo-small text-gray-500">{r.labName}</div>}
+                  </td>
+                  <td className="text-gray-600 whitespace-nowrap">
+                    {(r.developers || []).map((d) => (
+                      <div key={d}>{d}</div>
+                    ))}
+                  </td>
+                  <td className="whitespace-nowrap">
+                    {r.issueUrl ? (
+                      <a className="table-link" href={r.issueUrl} target="_blank" rel="noreferrer">
+                        #{r.issueUrl.split("/").pop()}
+                      </a>
+                    ) : (
+                      ""
+                    )}
+                  </td>
+                  <td>
+                    <span className={`users-status repo-status ${r.status}`} title={r.error || undefined}>
+                      {STATUS_LABEL[r.status] || r.status}
+                    </span>
+                    {r.error && <div className="repo-error-text">{r.error}</div>}
+                  </td>
+                  <td className="whitespace-nowrap">
+                    {r.pagesUrl ? (
+                      <a className="table-link" href={r.pagesUrl} target="_blank" rel="noreferrer">
+                        Open site
+                      </a>
+                    ) : canPages ? (
+                      <button
+                        type="button"
+                        className="users-secondary-button repo-pages-button"
+                        onClick={async () => {
+                          if (await setupOne(r)) onChanged().catch(() => {});
+                        }}
+                        disabled={(p && p.busy) || busyAll}
+                      >
+                        {p && p.busy ? "Setting up…" : "Set up Pages"}
+                      </button>
+                    ) : (
+                      ""
+                    )}
+                    {p && p.text && <div className={p.ok ? "repo-good repo-small" : "repo-error-text"}>{p.text}</div>}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

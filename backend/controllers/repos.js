@@ -11,6 +11,9 @@ const requests = require("../db/repo-requests");
 
 const EXPERIMENT_TEMPLATE = () => process.env.EXPERIMENT_TEMPLATE_REPO || "ph3-exp-template";
 const EXTRA_BRANCHES = ["dev", "testing"];
+// The standard GitHub Pages address of a repository in the organization.
+const pagesAddress = (repo) => `https://${String(process.env.GITHUB_OWNER || "").toLowerCase()}.github.io/${repo}/`;
+
 const PER_PERSON_PER_HOUR = 30;
 const EVERYONE_PER_HOUR = 60;
 const MAX_DEVELOPERS = 5;
@@ -236,6 +239,21 @@ const createExperiment = async (req, res) => {
   } catch (error) {
     problems.push(`${error.message}; the dev and testing branches were not created`);
   }
+  // The website link, then Pages if the gh-pages branch is already there
+  // (usually it is not yet: the deployment workflow makes it).
+  let pagesUrl = null;
+  try {
+    await ops.setHomepage(built.repoName, pagesAddress(built.repoName));
+  } catch (error) {
+    problems.push(error.message);
+  }
+  try {
+    if (await ops.branchExists(built.repoName, "gh-pages")) {
+      pagesUrl = (await ops.enablePages(built.repoName)).url;
+    }
+  } catch (error) {
+    problems.push(error.message);
+  }
   if (topics.topics.length) {
     try {
       await ops.setTopics(built.repoName, topics.topics);
@@ -251,11 +269,55 @@ const createExperiment = async (req, res) => {
     }
   }
 
-  const saved = await finish(problems.length ? "partial" : "created", {
+  let saved = await finish(problems.length ? "partial" : "created", {
     repoUrl: created.url,
     error: problems.length ? problems.join(" | ") : null,
   });
+  if (pagesUrl) saved = await requests.savePages(request.id, pagesUrl);
   res.status(StatusCodes.CREATED).json({ request: saved });
+};
+
+// Switches on GitHub Pages (from gh-pages) for a repository this app
+// created, and puts the site address in its Website field. Only works on
+// repositories in the app's own history.
+const setupPages = async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) throw new BadRequestError("Unknown request");
+  const request = await requests.findRequest(id);
+  if (!request) throw httpError(StatusCodes.NOT_FOUND, "That repository is not in this app's history");
+  if (!["created", "partial"].includes(request.status) || !request.repoUrl) {
+    throw new BadRequestError(`${request.repoName} was not created, so Pages cannot be set up`);
+  }
+  if (request.pagesEnabledAt) {
+    return res.status(StatusCodes.OK).json({ request, already: true });
+  }
+  const ops = getOps(req);
+  const repo = request.repoName;
+  if (!(await ops.branchExists(repo, "gh-pages"))) {
+    throw httpError(
+      StatusCodes.CONFLICT,
+      `${repo} has no gh-pages branch yet. The deployment workflow makes it the first time it runs; try again after that.`
+    );
+  }
+  let pages;
+  try {
+    pages = await ops.enablePages(repo);
+  } catch (error) {
+    logOutcome({ id, repo, by: req.appUser.login, pages: "failed", error: error.message });
+    throw httpError(StatusCodes.BAD_GATEWAY, error.message);
+  }
+  const url = pages.url || pagesAddress(repo);
+  // Always (re)set the website link: repositories created before the app
+  // set it at creation get it here.
+  let warning = null;
+  try {
+    await ops.setHomepage(repo, url);
+  } catch (error) {
+    warning = `Pages is on, but the website link was not set. ${error.message}`;
+  }
+  const saved = await requests.savePages(id, url);
+  logOutcome({ id, repo, by: req.appUser.login, pages: pages.already ? "already on" : "switched on" });
+  res.status(StatusCodes.OK).json({ request: saved, already: pages.already, warning });
 };
 
 module.exports = {
@@ -265,6 +327,7 @@ module.exports = {
   checkDeveloper,
   listRequests,
   createExperiment,
+  setupPages,
   PER_PERSON_PER_HOUR,
   EVERYONE_PER_HOUR,
 };
