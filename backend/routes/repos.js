@@ -10,6 +10,7 @@ router.use(requireRole("admin"));
 router.get("/status", repos.getStatus);
 router.get("/options", repos.getOptions);
 router.get("/requests", repos.listRequests);
+router.get("/limits", repos.getLimits);
 router.post("/experiments/check", repos.checkExperimentList);
 router.post("/experiments", repos.createExperiment);
 router.post("/requests/:id/pages", repos.setupPages);

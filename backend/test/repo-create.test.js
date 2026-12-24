@@ -335,6 +335,15 @@ test("limits each person to 30 repositories an hour", { skip }, async () => {
     repos.createExperiment(reqWith(fakeGithub(), { body: { ...common, title: "Sorting 30", institute: "IITK" } }), fakeRes()),
     { statusCode: 429 }
   );
+  const limits = fakeRes();
+  await repos.getLimits(reqWith(fakeGithub()), limits);
+  assert.equal(limits.body.left, 0);
+  assert.equal(limits.body.blockedBy, "person");
+  assert.ok(limits.body.minutesToWait >= 59 && limits.body.minutesToWait <= 60);
+  await assert.rejects(
+    repos.createExperiment(reqWith(fakeGithub(), { body: { ...common, title: "Sorting 31", institute: "IITK" } }), fakeRes()),
+    { statusCode: 429, message: /limit of 30 repositories per person in an hour\. You can create the next one in about (59|60) minutes/ }
+  );
   // Someone else can still create.
   await repos.createExperiment(reqWith(fakeGithub(), { body: { ...common, title: "Sorting 30", institute: "IITK" }, login: "admin-two" }), fakeRes());
 });
@@ -547,7 +556,77 @@ test("a GitHub failure becomes a short message without the token", async () => {
   await assert.rejects(
     ops.generateFromTemplate({ template: "t", repo: "r", description: "d" }),
     (e) =>
-      e.message === "Creating the repository from the template failed. GitHub answered 403: Resource not accessible by integration" &&
+      e.message.startsWith("Creating the repository from the template failed. GitHub answered 403: Resource not accessible by integration") &&
       !JSON.stringify(e).includes("SECRET")
   );
+});
+
+test("a refused call is tried once more with a new token", async () => {
+  let tokens = 0;
+  let resets = 0;
+  const seen = [];
+  const fetch = async (url, options) => {
+    seen.push(options.headers.authorization);
+    return seen.length === 1
+      ? answer(403, { message: "Resource not accessible by integration" })
+      : answer(201, { html_url: "https://virtual-labs.github.io/exp-a-iiith/" });
+  };
+  const ops = createRepoOps({
+    owner: "virtual-labs",
+    getToken: async () => `tok-${++tokens}`,
+    resetToken: () => {
+      resets += 1;
+    },
+    fetch,
+  });
+  const pages = await ops.enablePages("exp-a-iiith");
+  assert.equal(pages.url, "https://virtual-labs.github.io/exp-a-iiith/");
+  assert.equal(resets, 1);
+  assert.deepEqual(seen, ["token tok-1", "token tok-2"]);
+});
+
+test("if the permission is still missing, the message says what to do", async () => {
+  const fetch = async () => answer(403, { message: "Resource not accessible by integration" });
+  const ops = createRepoOps({ owner: "virtual-labs", getToken: async () => "t", fetch });
+  await assert.rejects(ops.enablePages("exp-a-iiith"), (e) =>
+    /^Switching on GitHub Pages failed\. GitHub answered 403: Resource not accessible by integration\. The GitHub App does not have the permission/.test(e.message) &&
+    /accept the App's updated permissions/.test(e.message)
+  );
+});
+
+test("the token cache can be cleared", async () => {
+  let n = 0;
+  const http = {
+    request: async (config) =>
+      config.url.endsWith("/installation")
+        ? { data: { id: 1 } }
+        : { data: { token: `tok-${++n}`, expires_at: new Date(Date.now() + 3600_000).toISOString() } },
+  };
+  const auth = createAppAuth({ env: { GITHUB_APP_ID: "7", GITHUB_APP_PRIVATE_KEY: pem, GITHUB_OWNER: "virtual-labs" }, http });
+  assert.equal(await auth.getToken(), "tok-1");
+  assert.equal(await auth.getToken(), "tok-1");
+  auth.resetToken();
+  assert.equal(await auth.getToken(), "tok-2");
+});
+
+test("the wait is worked out from when the oldest counted request was made", () => {
+  const { limitStatus } = require("../controllers/repos");
+  const now = new Date("2026-12-24T08:00:00Z");
+  const ago = (min) => new Date(now.getTime() - min * 60000);
+  // 30 of my requests, made 50 to 21 minutes ago.
+  const mine = Array.from({ length: 30 }, (_, i) => ago(50 - i));
+  const full = limitStatus({ now, mine, everyone: mine });
+  assert.equal(full.left, 0);
+  assert.equal(full.minutesToWait, 10);
+  assert.equal(full.nextAt.toISOString(), "2026-12-24T08:10:00.000Z");
+  assert.equal(full.person.allFreeAt.toISOString(), "2026-12-24T08:39:00.000Z");
+  // 24 used: 6 left, no wait.
+  const some = limitStatus({ now, mine: mine.slice(6), everyone: mine.slice(6) });
+  assert.deepEqual([some.left, some.nextAt, some.minutesToWait], [6, null, 0]);
+  // Everyone together at 60 while I have 5: the overall limit decides.
+  const others = Array.from({ length: 60 }, (_, i) => ago(59 - i * 0.5));
+  const busy = limitStatus({ now, mine: mine.slice(25), everyone: others });
+  assert.deepEqual([busy.left, busy.blockedBy, busy.minutesToWait], [0, "everyone", 1]);
+  // Nothing in the last hour.
+  assert.equal(limitStatus({ now, mine: [], everyone: [] }).left, 30);
 });

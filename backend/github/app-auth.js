@@ -119,7 +119,14 @@ const createAppAuth = ({ env = process.env, http = axios, clock = () => Date.now
     return cached.token;
   };
 
-  return { getToken };
+  // Forgets the current token, so the next call gets a new one. Used when
+  // GitHub refuses a call: a token keeps the permissions the App had when it
+  // was made, so one made before a permission was accepted lacks it.
+  const resetToken = () => {
+    cached = null;
+  };
+
+  return { getToken, resetToken };
 };
 
 module.exports = {

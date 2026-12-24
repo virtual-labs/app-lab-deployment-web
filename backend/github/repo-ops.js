@@ -19,15 +19,30 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const quiet = { debug() {}, info() {}, warn() {}, error() {} };
 
 // fetch is only passed in by tests.
-const createRepoOps = ({ owner, getToken, sleep = wait, fetch }) => {
+// GitHub's answer when the token lacks a permission.
+const notAllowed = (error) => error && error.status === 403 && /not accessible by integration/i.test(String(error.message));
+
+const createRepoOps = ({ owner, getToken, resetToken = () => {}, sleep = wait, fetch }) => {
   const client = async () =>
     new Octokit({ auth: await getToken(), log: quiet, ...(fetch ? { request: { fetch } } : {}) });
 
+  // On "not accessible by integration", try once more with a new token:
+  // the old one may predate a permission the org owner has since accepted.
   const step = async (name, fn) => {
     try {
       return await fn(await client());
     } catch (error) {
-      throw new GithubCallError(name, error);
+      if (!notAllowed(error)) throw new GithubCallError(name, error);
+      resetToken();
+      try {
+        return await fn(await client());
+      } catch (again) {
+        const wrapped = new GithubCallError(name, again);
+        if (notAllowed(again)) {
+          wrapped.message += ". The GitHub App does not have the permission this needs: an org owner must accept the App's updated permissions (organization Settings > GitHub Apps > Configure).";
+        }
+        throw wrapped;
+      }
     }
   };
 

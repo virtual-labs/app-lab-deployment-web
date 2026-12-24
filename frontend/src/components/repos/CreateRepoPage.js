@@ -22,6 +22,25 @@ const formatWhen = (value) =>
       })
     : "";
 
+const formatTime = (value) =>
+  new Date(value).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+
+const minutesUntil = (value) => Math.max(1, Math.ceil((new Date(value).getTime() - Date.now()) / 60000));
+
+// "Limit reached: 30 per person in an hour. You can create 1 more at 2:31 pm
+// (in 18 minutes), and all 30 by 3:05 pm."
+const limitText = (l) => {
+  if (!l) return "";
+  if (l.left > 0) return "";
+  const person = l.blockedBy === "person";
+  const head = person
+    ? `Limit reached: ${l.person.limit} repositories per person in an hour.`
+    : `Limit reached: ${l.everyone.limit} repositories in an hour for everyone together.`;
+  const next = `You can create 1 more at ${formatTime(l.nextAt)} (in ${minutesUntil(l.nextAt)} minute${minutesUntil(l.nextAt) === 1 ? "" : "s"})`;
+  const all = person && l.person.allFreeAt ? `, and all ${l.person.limit} by ${formatTime(l.person.allFreeAt)}.` : ".";
+  return `${head} ${next}${all}`;
+};
+
 const STATUS_LABEL = {
   creating: "Creating",
   created: "Created",
@@ -187,8 +206,26 @@ function ExperimentForm({ status, options, onCreated }) {
   const [checkError, setCheckError] = React.useState("");
   const [running, setRunning] = React.useState(false);
   const [message, setMessage] = React.useState(null);
+  const [limits, setLimits] = React.useState(null);
   const [draft, setDraft] = React.useState("");
   const [copied, setCopied] = React.useState("");
+
+  const loadLimits = React.useCallback(async () => {
+    try {
+      const response = await axios.get(`${REPOS_API}/limits`);
+      setLimits(response.data);
+      return response.data;
+    } catch (error) {
+      return null;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    loadLimits();
+    // Keep the count and the waiting time current while the page is open.
+    const timer = setInterval(loadLimits, 60000);
+    return () => clearInterval(timer);
+  }, [loadLimits]);
 
   const owner = status?.owner || "virtual-labs";
   const maxList = status?.limits?.perList || 20;
@@ -250,6 +287,7 @@ function ExperimentForm({ status, options, onCreated }) {
     });
     setRows(next);
     checkList(next);
+    loadLimits();
   };
 
   // Re-check after a short name is edited, or the institute, lab name or
@@ -353,6 +391,7 @@ function ExperimentForm({ status, options, onCreated }) {
     }
     setRunning(false);
     onCreated().catch(() => {});
+    const now = await loadLimits();
     // Every repository of this list that exists now, in list order.
     const done = rows
       .map((x) => results[x.key] || x)
@@ -362,7 +401,7 @@ function ExperimentForm({ status, options, onCreated }) {
     setMessage({
       type: stopped ? "error" : made === toCreate.length ? "ok" : "warn",
       text: stopped
-        ? `Stopped after ${made} of ${toCreate.length}: ${stopped}`
+        ? `Stopped after ${made} of ${toCreate.length}. ${limitText(now) || stopped}`
         : made === toCreate.length
         ? `All ${made} created.`
         : `${made} of ${toCreate.length} created. Rows that failed show why; check them again to retry.`,
@@ -398,7 +437,10 @@ function ExperimentForm({ status, options, onCreated }) {
       <section className="vl-section">
         <div className="vl-section-head">
           <h2 className="vl-section-title">New experiment repositories</h2>
-          <span className="vl-section-note">Up to {maxList} in one list</span>
+          <span className="vl-section-note">
+            Up to {maxList} in one list
+            {limits && ` · you can create ${limits.left} more this hour`}
+          </span>
         </div>
         <div className="vl-section-body repo-form">
           <div className="repo-fields">
@@ -581,6 +623,13 @@ function ExperimentForm({ status, options, onCreated }) {
               {running ? "Creating…" : `Create ${toCreate.length} repositor${toCreate.length === 1 ? "y" : "ies"}`}
             </button>
           </div>
+          {limits && !running && toCreate.length > 0 && toCreate.length > limits.left && (
+            <div className="vl-message warn repo-limit-note" role="status">
+              {limits.left === 0
+                ? limitText(limits)
+                : `Only ${limits.left} of these ${toCreate.length} can be created now (${limits.blockedBy === "everyone" || limits.everyone.left < limits.person.left ? `${limits.everyone.limit} in an hour for everyone together` : `${limits.person.limit} per person in an hour`}). The rest stop at the limit and can be created later.`}
+            </div>
+          )}
           <div className="vl-section-body flush vl-table-wrap">
             <table className="w-full text-left users-table repo-rows">
               <thead>

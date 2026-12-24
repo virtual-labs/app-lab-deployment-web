@@ -47,6 +47,24 @@ const countRecentRequests = async (login, db = { query }) => {
   return rows[0];
 };
 
+// When this person's and everyone's requests in the last hour were made,
+// oldest first, and the database's clock (so the times agree).
+const recentRequestTimes = async (login, db = { query }) => {
+  const { rows } = await db.query(
+    `select created_at, lower(requested_by) = lower($1) as mine
+       from repo_requests
+      where created_at > now() - interval '1 hour'
+      order by created_at`,
+    [login]
+  );
+  const { rows: clock } = await db.query("select now() as now");
+  return {
+    now: clock[0].now,
+    mine: rows.filter((r) => r.mine).map((r) => r.created_at),
+    everyone: rows.map((r) => r.created_at),
+  };
+};
+
 // Starts a request. Returns null if the name already has a live request.
 const startRequest = async (request, db = { query }) => {
   const { rows } = await db.query(
@@ -114,6 +132,7 @@ const listRequests = async ({ limit = 100 } = {}, db = { query }) => {
 module.exports = {
   closeStaleRequests,
   countRecentRequests,
+  recentRequestTimes,
   startRequest,
   finishRequest,
   listRequests,

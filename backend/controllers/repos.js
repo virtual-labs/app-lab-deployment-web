@@ -40,12 +40,47 @@ const getOps = (req) => {
   }
   if (!defaultOps) {
     const auth = createAppAuth();
-    defaultOps = createRepoOps({ owner: process.env.GITHUB_OWNER, getToken: auth.getToken });
+    defaultOps = createRepoOps({ owner: process.env.GITHUB_OWNER, getToken: auth.getToken, resetToken: auth.resetToken });
   }
   return defaultOps;
 };
 
 // Logs what happened without any secret: names, status and a short message.
+// How many more repositories can be created now, and when the next ones
+// can. The limits are over a rolling hour: each request frees its place
+// exactly one hour after it was made (failed requests count too).
+const HOUR_MS = 60 * 60 * 1000;
+const limitStatus = ({ now, mine, everyone }) => {
+  const at = (list, limit) => {
+    const used = list.length;
+    const left = Math.max(0, limit - used);
+    // With the limit reached, the next place frees when the request that
+    // took the oldest counted place turns an hour old.
+    const nextAt = left > 0 ? null : new Date(new Date(list[used - limit]).getTime() + HOUR_MS);
+    const allFreeAt = used ? new Date(new Date(list[used - 1]).getTime() + HOUR_MS) : null;
+    return { used, limit, left, nextAt, allFreeAt };
+  };
+  const person = at(mine, PER_PERSON_PER_HOUR);
+  const all = at(everyone, EVERYONE_PER_HOUR);
+  const left = Math.min(person.left, all.left);
+  const waits = [person.nextAt, all.nextAt].filter(Boolean);
+  const nextAt = left > 0 ? null : new Date(Math.max(...waits.map((d) => d.getTime())));
+  const blockedBy = left > 0 ? null : person.left === 0 ? "person" : "everyone";
+  return {
+    now: new Date(now),
+    left,
+    nextAt,
+    blockedBy,
+    person,
+    everyone: all,
+    minutesToWait: nextAt ? Math.max(1, Math.ceil((nextAt.getTime() - new Date(now).getTime()) / 60000)) : 0,
+  };
+};
+
+const getLimits = async (req, res) => {
+  res.status(StatusCodes.OK).json(limitStatus(await requests.recentRequestTimes(req.appUser.login)));
+};
+
 const logOutcome = (fields) => {
   console.log(`[repo-create] ${JSON.stringify(fields)}`);
 };
@@ -169,11 +204,16 @@ const createExperiment = async (req, res) => {
   const ops = getOps(req);
 
   await requests.closeStaleRequests();
-  const recent = await requests.countRecentRequests(me);
-  if (recent.mine >= PER_PERSON_PER_HOUR || recent.everyone >= EVERYONE_PER_HOUR) {
+  const limits = limitStatus(await requests.recentRequestTimes(me));
+  if (limits.left === 0) {
+    const which =
+      limits.blockedBy === "person"
+        ? `You have reached the limit of ${PER_PERSON_PER_HOUR} repositories per person in an hour`
+        : `The limit of ${EVERYONE_PER_HOUR} repositories in an hour for everyone together has been reached`;
+    const minutes = limits.minutesToWait;
     throw httpError(
       StatusCodes.TOO_MANY_REQUESTS,
-      `At most ${PER_PERSON_PER_HOUR} repositories per person and ${EVERYONE_PER_HOUR} in total can be created in an hour. Try again later.`
+      `${which}. You can create the next one in about ${minutes} minute${minutes === 1 ? "" : "s"}.`
     );
   }
 
@@ -328,6 +368,8 @@ module.exports = {
   listRequests,
   createExperiment,
   setupPages,
+  getLimits,
+  limitStatus,
   PER_PERSON_PER_HOUR,
   EVERYONE_PER_HOUR,
 };
