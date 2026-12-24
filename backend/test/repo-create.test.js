@@ -11,15 +11,41 @@ test("builds exp-<short>-<institute> from the experiment name", () => {
   assert.equal(r.ok, true);
   assert.equal(r.repoName, "exp-bubble-sort-iiith");
   assert.equal(r.description, "This experiment belongs to Lab . Full Name: Bubble Sort");
-  assert.equal(buildExperimentRepo({ title: "Ohm's Law", institute: "dlbg", labName: "Lab" }).repoName, "exp-ohm-s-law-dei");
+  assert.equal(buildExperimentRepo({ title: "Ohm's Law", institute: "dlbg", labName: "Lab" }).repoName, "exp-ohm-law-dei");
   assert.equal(buildExperimentRepo({ title: "Exp Bubble Sort", institute: "IIITH", labName: "Lab" }).repoName, "exp-bubble-sort-iiith");
   assert.equal(buildExperimentRepo({ title: "Bubble Sort IIITH", institute: "IIITH", labName: "Lab" }).repoName, "exp-bubble-sort-iiith");
-  assert.equal(toShortName("  Heat & Mass   Transfer (II) "), "heat-and-mass-transfer-ii");
+  assert.equal(toShortName("  Heat & Mass   Transfer (II) "), "heat-mass-transfer");
+});
+
+test("strips list numbering, including Roman numerals, and keeps two or three meaningful words", () => {
+  const name = (title) => buildExperimentRepo({ title, institute: "IITR", labName: "Optical Lab" });
+  const cases = [
+    ["I. Characterization of Laser Diode Light- Current (L-I) and Spectral Profiles", "exp-laser-diode-light-iitr"],
+    ["II. Measurement of Attenuation and Bending Losses in Single-Mode vs Multi-Mode Fibers", "exp-attenuation-bending-losses-iitr"],
+    ["III. Analysis of Chromatic and Polarization Mode Dispersion (PMD) in High-Speed Links", "exp-chromatic-polarization-mode-iitr"],
+    ["IV. Wavelength Division Multiplexing (WDM) and De-multiplexing Design", "exp-wavelength-division-multiplexing-iitr"],
+    ["V. Performance Analysis of Optical Amplifiers (EDFA)", "exp-optical-amplifiers-edfa-iitr"],
+    ["VI. Optical Time-Domain Reflectometry (OTDR) Signature Interpretation", "exp-optical-time-domain-iitr"],
+    ["VII. Characterization and Noise Evaluation of Avalanche Photodiodes (APD)", "exp-noise-avalanche-photodiodes-iitr"],
+    ["1. Bubble Sort", "exp-bubble-sort-iitr"],
+    ["(2) Merge Sort", "exp-merge-sort-iitr"],
+    ["3-D Printing Basics", "exp-3d-printing-iitr"],
+    ["X-ray Diffraction", "exp-xray-diffraction-iitr"],
+    ["Vacuum Pump", "exp-vacuum-pump-iitr"],
+    ["Analysis", "exp-analysis-iitr"],
+  ];
+  for (const [title, repo] of cases) assert.equal(name(title).repoName, repo, title);
+  // The description keeps the full name, without the numbering.
+  assert.equal(
+    name("V. Performance Analysis of Optical Amplifiers (EDFA)").description,
+    "This experiment belongs to Optical Lab . Full Name: Performance Analysis of Optical Amplifiers (EDFA)"
+  );
+  for (const [title, repo] of cases) assert.ok(repo.split("-").length <= 5, repo);
 });
 
 test("uses an edited short name, and refuses bad ones", () => {
   assert.equal(buildExperimentRepo({ title: "Bubble Sort", shortName: "bsort", institute: "IITB", labName: "Lab" }).repoName, "exp-bsort-iitb");
-  for (const bad of ["Bad", "a", "two--hyphens", "-lead", "trail-", "with space", "../x", "a_b", "x".repeat(61), "exp-bubble", "bubble-iiith"]) {
+  for (const bad of ["Bad", "a", "two--hyphens", "-lead", "trail-", "with space", "../x", "a_b", "x".repeat(61), "exp-bubble", "bubble-iiith", "four-words-are-too-many"]) {
     const r = buildExperimentRepo({ title: "T", shortName: bad, institute: "IIITH", labName: "Lab" });
     assert.equal(r.ok, false, bad);
   }
@@ -345,10 +371,10 @@ test("the list check reports free, taken, repeated and invalid rows, and creates
 test("lab name and issue link are required, and topics must follow GitHub's rules", { skip }, async () => {
   const gh = fakeGithub();
   const tries = [
-    [{ title: "A Exp", institute: "IITK", issueUrl: ISSUE }, /lab name/],
-    [{ title: "A Exp", institute: "IITK", labName: "L" }, /issue/],
-    [{ title: "A Exp", institute: "IITK", labName: "L", issueUrl: "https://example.com/issues/1" }, /issue link/],
-    [{ title: "A Exp", institute: "IITK", labName: "L", issueUrl: ISSUE, topics: "ok, ###" }, /not a usable topic/],
+    [{ title: "Alpha Test", institute: "IITK", issueUrl: ISSUE }, /lab name/],
+    [{ title: "Alpha Test", institute: "IITK", labName: "L" }, /issue/],
+    [{ title: "Alpha Test", institute: "IITK", labName: "L", issueUrl: "https://example.com/issues/1" }, /issue link/],
+    [{ title: "Alpha Test", institute: "IITK", labName: "L", issueUrl: ISSUE, topics: "ok, ###" }, /not a usable topic/],
   ];
   for (const [body, message] of tries) {
     await assert.rejects(repos.createExperiment(reqWith(gh, { body }), fakeRes()), { statusCode: 400, message });

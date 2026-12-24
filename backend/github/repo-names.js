@@ -36,21 +36,51 @@ const describeExperiment = (labName, title) => `This experiment belongs to ${lab
 // on text already cut to a safe length, and the pattern cannot backtrack.
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-// "Bubble Sort (v2) & Merge" -> "bubble-sort-v2-and-merge"
-const toShortName = (text) =>
+// Numbering at the start of a pasted line: "1.", "2)", "(3)", "-", "*", "•",
+// and Roman numerals up to XX such as "IV." or "vii)". The marker must be
+// followed by a space, so "3-D Printing" and "X-ray" are left alone.
+const LIST_MARKER = /^\s*(?:[-*\u2022]+\s*|\(?(?:\d{1,3}|(?=[ivx])x{0,2}(?:ix|iv|v?i{0,3}))\s*[.):\]-]\s+)/i;
+const stripListMarker = (text) => String(text || "").replace(LIST_MARKER, "");
+
+// Small words left out of repository names.
+const SMALL_WORDS = new Set(
+  "a an the of and in on for to with by at as from into via using vs versus or its their is are".split(" ")
+);
+// Words that start many experiment titles but say little about the
+// experiment. Left out unless that would leave fewer than two words.
+const GENERIC_WORDS = new Set(
+  ("analysis analyses measurement measurements characterization characterisation performance study studies " +
+    "evaluation design determination interpretation investigation experiment experiments demonstration " +
+    "introduction basic basics simulation verification estimation observation understanding")
+    .split(" ")
+);
+const MAX_WORDS = 3; // with "exp" and the institute: five words at most
+
+const wordsOf = (text) =>
   String(text || "")
-    .slice(0, 200)
+    .slice(0, 400)
     .toLowerCase()
     .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, MAX_SHORT)
-    .replace(/-+$/g, "");
+    // Keep a single letter that is hyphenated to a word: 3-D -> 3d, X-ray -> xray
+    .replace(/\b([a-z0-9])-([a-z0-9]+)\b/g, "$1$2")
+    .replace(/\b([a-z0-9]+)-([a-z0-9])\b/g, "$1$2")
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+
+// Two or three meaningful words from the experiment title.
+// "Performance Analysis of Optical Amplifiers (EDFA)" -> "optical-amplifiers-edfa"
+const toShortName = (title, suffix = "") => {
+  const words = wordsOf(stripListMarker(title)).filter(
+    (w) => w !== "exp" && w !== suffix && !SMALL_WORDS.has(w) && !(w.length === 1 && /[a-z]/.test(w))
+  );
+  const specific = words.filter((w) => !GENERIC_WORDS.has(w));
+  const chosen = (specific.length >= 2 || words.length === specific.length ? specific : words).slice(0, MAX_WORDS);
+  return chosen.join("-").slice(0, MAX_SHORT).replace(/-+$/g, "");
+};
 
 // Experiment title as shown in the description: printable text, one line.
 const cleanTitle = (text) =>
-  String(text || "")
-    .slice(0, 400)
+  stripListMarker(String(text || "").slice(0, 400))
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -71,16 +101,15 @@ const buildExperimentRepo = ({ title, shortName, institute, labName }) => {
   if (!inst) return { ok: false, problem: "Choose an institute from the list" };
 
   const typed = !(shortName === undefined || shortName === null || shortName === "");
-  let short = typed
-    ? String(shortName).slice(0, MAX_SHORT + 1)
-    : toShortName(cleanName)
-        .replace(/^exp(?:-|$)/, "")
-        .replace(new RegExp(`(?:^|-)${inst.suffix}$`), "");
+  let short = typed ? String(shortName).slice(0, MAX_SHORT + 1) : toShortName(cleanName, inst.suffix);
   if (short.length < MIN_SHORT || short.length > MAX_SHORT || !SLUG.test(short)) {
     return {
       ok: false,
       problem: `The short name must be ${MIN_SHORT} to ${MAX_SHORT} lowercase letters or digits, with single hyphens between words`,
     };
+  }
+  if (short.split("-").length > MAX_WORDS) {
+    return { ok: false, problem: `Use at most ${MAX_WORDS} words in the short name, for example optical-amplifiers-edfa` };
   }
   if (short.startsWith("exp-") || short === "exp") {
     return { ok: false, problem: 'Leave "exp-" out of the short name: it is added for you' };
@@ -142,6 +171,7 @@ const parseIssueUrl = (text) => {
 module.exports = {
   INSTITUTES,
   toShortName,
+  stripListMarker,
   cleanTitle,
   buildExperimentRepo,
   describeExperiment,

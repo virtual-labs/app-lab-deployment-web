@@ -29,12 +29,14 @@ const STATUS_LABEL = {
   failed: "Failed",
 };
 
-// One experiment per line, as pasted from the forum issue. Numbering and
-// bullets ("1.", "2)", "-", "*", "•") and empty lines are left out.
+// One experiment per line, as pasted from the forum issue. Numbering at the
+// start of a line ("1.", "2)", "-", "*", "•", and Roman numerals such as
+// "IV." or "vii)") and empty lines are left out. Same rule as the server.
+const LIST_MARKER = /^\s*(?:[-*\u2022]+\s*|\(?(?:\d{1,3}|(?=[ivx])x{0,2}(?:ix|iv|v?i{0,3}))\s*[.):\]-]\s+)/i;
 const parseList = (text) =>
   String(text || "")
     .split(/\r?\n/)
-    .map((line) => line.replace(/^\s*(?:[-*•\u2022]+|\(?\d{1,3}\s*[.)\]:-])\s*/, "").trim())
+    .map((line) => line.replace(LIST_MARKER, "").trim())
     .filter(Boolean);
 
 const splitHandles = (text) =>
@@ -465,7 +467,7 @@ function ExperimentForm({ status, options, onCreated }) {
                 onChange={(e) => setListText(e.target.value)}
                 disabled={locked}
               />
-              <span className="repo-hint">Paste the list from the issue. Numbers and bullets at the start of a line are left out.</span>
+              <span className="repo-hint">Paste the list from the issue. Numbers (1., I., IV.) and bullets at the start of a line are left out. Each name is shortened to two or three words; you can change it in the table.</span>
             </label>
             <div className="repo-wide flex flex-row gap-2">
               <button
