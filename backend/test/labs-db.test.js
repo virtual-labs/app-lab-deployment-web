@@ -30,7 +30,7 @@ test.before(async () => {
   const { getPool } = require("../db/pool");
   const { migrate } = require("../db/migrate");
   pool = getPool();
-  await pool.query("drop table if exists hostings, labs, app_users, schema_migrations");
+  await pool.query("drop table if exists repo_requests, hostings, labs, app_users, schema_migrations");
   await migrate(pool, { log: () => {} });
   controllers = require("../controllers/lab");
 });

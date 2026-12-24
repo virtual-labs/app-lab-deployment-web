@@ -1,0 +1,374 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const crypto = require("crypto");
+const { buildExperimentRepo, toShortName } = require("../github/repo-names");
+const { createAppAuth, createAppJwt, readPrivateKey, describeGithubError } = require("../github/app-auth");
+
+// ---------- names ----------
+
+test("builds exp-<short>-<institute> from the experiment name", () => {
+  const r = buildExperimentRepo({ title: "Bubble Sort", institute: "IIITH" });
+  assert.equal(r.ok, true);
+  assert.equal(r.repoName, "exp-bubble-sort-iiith");
+  assert.equal(r.description, "Bubble Sort - Virtual Labs experiment (IIITH)");
+  assert.equal(buildExperimentRepo({ title: "Ohm's Law", institute: "dlbg" }).repoName, "exp-ohm-s-law-dei");
+  assert.equal(buildExperimentRepo({ title: "Exp Bubble Sort", institute: "IIITH" }).repoName, "exp-bubble-sort-iiith");
+  assert.equal(buildExperimentRepo({ title: "Bubble Sort IIITH", institute: "IIITH" }).repoName, "exp-bubble-sort-iiith");
+  assert.equal(toShortName("  Heat & Mass   Transfer (II) "), "heat-and-mass-transfer-ii");
+});
+
+test("uses an edited short name, and refuses bad ones", () => {
+  assert.equal(buildExperimentRepo({ title: "Bubble Sort", shortName: "bsort", institute: "IITB" }).repoName, "exp-bsort-iitb");
+  for (const bad of ["Bad", "a", "two--hyphens", "-lead", "trail-", "with space", "../x", "a_b", "x".repeat(61), "exp-bubble", "bubble-iiith"]) {
+    const r = buildExperimentRepo({ title: "T", shortName: bad, institute: "IIITH" });
+    assert.equal(r.ok, false, bad);
+  }
+  assert.equal(buildExperimentRepo({ title: "", institute: "IIITH" }).ok, false);
+  assert.equal(buildExperimentRepo({ title: "x".repeat(121), institute: "IIITH" }).ok, false);
+  assert.equal(buildExperimentRepo({ title: "Bubble", institute: "MIT" }).ok, false);
+});
+
+test("name checks stay fast on hostile input", () => {
+  const start = Date.now();
+  buildExperimentRepo({ title: "a-".repeat(50000) + "!", institute: "IIITH" });
+  buildExperimentRepo({ title: "t", shortName: "a-".repeat(50000) + "!", institute: "IIITH" });
+  assert.ok(Date.now() - start < 200);
+});
+
+test("strips control characters from the title", () => {
+  const r = buildExperimentRepo({ title: "Line\none\u0007\tTwo", institute: "IITD" });
+  assert.equal(r.title, "Line one Two");
+});
+
+// ---------- GitHub App sign-in ----------
+
+const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+const pem = privateKey.export({ type: "pkcs1", format: "pem" });
+
+test("signs a JWT GitHub can verify", () => {
+  const jwt = createAppJwt({ appId: 123, privateKey, now: 1_700_000_000_000 });
+  const [h, p, s] = jwt.split(".");
+  assert.equal(crypto.verify("RSA-SHA256", Buffer.from(`${h}.${p}`), publicKey, Buffer.from(s, "base64url")), true);
+  const payload = JSON.parse(Buffer.from(p, "base64url").toString());
+  assert.equal(payload.iss, "123");
+  assert.equal(payload.exp - payload.iat, 600);
+});
+
+test("reads the key as PEM, with \\n escapes, or base64", () => {
+  assert.ok(readPrivateKey(pem));
+  assert.ok(readPrivateKey(pem.replace(/\n/g, "\\n")));
+  assert.ok(readPrivateKey(Buffer.from(pem).toString("base64")));
+  assert.throws(() => readPrivateKey("not a key"), (e) => !e.message.includes("not a key"));
+});
+
+test("gets an installation token once and reuses it until near expiry", async () => {
+  let now = Date.parse("2026-12-24T10:00:00Z");
+  const calls = [];
+  const http = {
+    request: async (config) => {
+      calls.push(config.url);
+      if (config.url.endsWith("/orgs/virtual-labs/installation")) return { data: { id: 42 } };
+      return { data: { token: `tok-${calls.length}`, expires_at: new Date(now + 3600_000).toISOString() } };
+    },
+  };
+  const auth = createAppAuth({
+    env: { GITHUB_APP_ID: "7", GITHUB_APP_PRIVATE_KEY: pem, GITHUB_OWNER: "virtual-labs" },
+    http,
+    clock: () => now,
+  });
+  const first = await auth.getToken();
+  assert.equal(await auth.getToken(), first);
+  assert.deepEqual(calls, [
+    "https://api.github.com/orgs/virtual-labs/installation",
+    "https://api.github.com/app/installations/42/access_tokens",
+  ]);
+  now += 56 * 60 * 1000; // within 5 minutes of expiry
+  assert.notEqual(await auth.getToken(), first);
+});
+
+test("GitHub errors carry status and message only, never headers or tokens", () => {
+  const error = {
+    status: 401,
+    response: { status: 401, data: { message: "Bad credentials" }, headers: { authorization: "Bearer SECRET" } },
+    request: { headers: { authorization: "token SECRET" } },
+  };
+  const text = describeGithubError(error);
+  assert.equal(text, "GitHub answered 401: Bad credentials");
+  assert.ok(!text.includes("SECRET"));
+});
+
+// ---------- the whole flow, against a real database ----------
+
+const url = process.env.TEST_DATABASE_URL;
+const skip = url ? false : "TEST_DATABASE_URL not set";
+let pool;
+let repos;
+
+const fakeRes = () => {
+  const res = { statusCode: null, body: null };
+  res.status = (code) => {
+    res.statusCode = code;
+    return res;
+  };
+  res.json = (body) => {
+    res.body = body;
+    return res;
+  };
+  return res;
+};
+
+const SECRET = "ghs_THIS_MUST_NEVER_BE_LOGGED";
+
+// A pretend GitHub that records what was asked of it.
+const fakeGithub = ({ existing = [], failGenerate = false, failInvite = false, people = ["dev-person"] } = {}) => {
+  const made = new Set(existing);
+  const log = [];
+  return {
+    log,
+    repoExists: async (repo) => made.has(repo),
+    generateFromTemplate: async ({ template, repo, description }) => {
+      log.push(["generate", template, repo, description]);
+      if (failGenerate) throw new Error(`Creating the repository from the template failed. GitHub answered 422: ${SECRET.slice(0, 0)}Template not found`);
+      made.add(repo);
+      return { url: `https://github.com/virtual-labs/${repo}`, defaultBranch: "main" };
+    },
+    waitForBranch: async (repo, branch) => {
+      log.push(["wait", repo, branch]);
+      return "abc123";
+    },
+    createBranch: async (repo, branch, sha) => {
+      log.push(["branch", repo, branch, sha]);
+      return "created";
+    },
+    findPerson: async (login) =>
+      people.includes(login.toLowerCase()) ? { login: login.toLowerCase(), name: "Dev", avatarUrl: "" } : null,
+    inviteDeveloper: async (repo, login) => {
+      log.push(["invite", repo, login]);
+      if (failInvite) throw new Error("Inviting the developer failed. GitHub answered 403: Forbidden");
+    },
+  };
+};
+
+const reqWith = (ops, { body = {}, query = {}, params = {}, login = "admin-one" } = {}) => ({
+  body,
+  query,
+  params,
+  appUser: { login, role: "admin" },
+  app: { get: (name) => (name === "repoOps" ? ops : undefined) },
+});
+
+test.before(async () => {
+  if (skip) return;
+  process.env.DATABASE_URL = url;
+  process.env.DATABASE_SSL = process.env.DATABASE_SSL || "disable";
+  process.env.GITHUB_OWNER = "virtual-labs";
+  const { getPool } = require("../db/pool");
+  const { migrate } = require("../db/migrate");
+  pool = getPool();
+  await migrate(pool, { log: () => {} });
+  repos = require("../controllers/repos");
+});
+
+test.beforeEach(async () => {
+  if (skip) return;
+  await pool.query("delete from repo_requests");
+});
+
+test.after(async () => {
+  if (skip) return;
+  const { closePool } = require("../db/pool");
+  await closePool();
+});
+
+test("creates the repository, the dev and testing branches, and invites the developer", { skip }, async () => {
+  const gh = fakeGithub();
+  const res = fakeRes();
+  await repos.createExperiment(
+    reqWith(gh, { body: { title: "Bubble Sort", institute: "IIITH", developer: "@Dev-Person" } }),
+    res
+  );
+  assert.equal(res.statusCode, 201);
+  assert.equal(res.body.request.status, "created");
+  assert.equal(res.body.request.repoUrl, "https://github.com/virtual-labs/exp-bubble-sort-iiith");
+  assert.equal(res.body.request.developer, "dev-person");
+  assert.deepEqual(gh.log, [
+    ["generate", "ph3-exp-template", "exp-bubble-sort-iiith", "Bubble Sort - Virtual Labs experiment (IIITH)"],
+    ["wait", "exp-bubble-sort-iiith", "main"],
+    ["branch", "exp-bubble-sort-iiith", "dev", "abc123"],
+    ["branch", "exp-bubble-sort-iiith", "testing", "abc123"],
+    ["invite", "exp-bubble-sort-iiith", "dev-person"],
+  ]);
+  const list = fakeRes();
+  await repos.listRequests(reqWith(gh), list);
+  assert.equal(list.body.requests.length, 1);
+  assert.equal(list.body.requests[0].requestedBy, "admin-one");
+});
+
+test("refuses a name that already exists on GitHub, and records it", { skip }, async () => {
+  const gh = fakeGithub({ existing: ["exp-bubble-sort-iiith"] });
+  await assert.rejects(
+    repos.createExperiment(reqWith(gh, { body: { title: "Bubble Sort", institute: "IIITH" } }), fakeRes()),
+    { statusCode: 409 }
+  );
+  assert.equal(gh.log.length, 0);
+  const { rows } = await pool.query("select status, error from repo_requests");
+  assert.deepEqual(rows, [{ status: "failed", error: "A repository with this name already exists" }]);
+});
+
+test("a second request for the same name is refused while the first is live", { skip }, async () => {
+  const gh = fakeGithub();
+  await repos.createExperiment(reqWith(gh, { body: { title: "Bubble Sort", institute: "IIITH" } }), fakeRes());
+  await assert.rejects(
+    repos.createExperiment(reqWith(gh, { body: { title: "bubble sort", institute: "iiith" } }), fakeRes()),
+    { statusCode: 409 }
+  );
+});
+
+test("when the template step fails nothing is created and the request is failed", { skip }, async () => {
+  const gh = fakeGithub({ failGenerate: true });
+  await assert.rejects(
+    repos.createExperiment(reqWith(gh, { body: { title: "Merge Sort", institute: "IIITH" } }), fakeRes()),
+    { statusCode: 502, message: /Nothing was created/ }
+  );
+  const { rows } = await pool.query("select status from repo_requests");
+  assert.equal(rows[0].status, "failed");
+  // The name can be tried again after a failure.
+  await repos.createExperiment(reqWith(fakeGithub(), { body: { title: "Merge Sort", institute: "IIITH" } }), fakeRes());
+});
+
+test("a failed invite leaves the repository and reports it as partial", { skip }, async () => {
+  const res = fakeRes();
+  await repos.createExperiment(
+    reqWith(fakeGithub({ failInvite: true }), { body: { title: "Quick Sort", institute: "NITK", developer: "dev-person" } }),
+    res
+  );
+  assert.equal(res.body.request.status, "partial");
+  assert.match(res.body.request.error, /Inviting the developer failed/);
+});
+
+test("an unknown developer is refused before anything is created", { skip }, async () => {
+  const gh = fakeGithub();
+  await assert.rejects(
+    repos.createExperiment(reqWith(gh, { body: { title: "Heap Sort", institute: "IITB", developer: "nobody-here" } }), fakeRes()),
+    { statusCode: 400, message: /No GitHub user/ }
+  );
+  assert.equal(gh.log.length, 0);
+  const { rows } = await pool.query("select count(*)::int n from repo_requests");
+  assert.equal(rows[0].n, 0);
+});
+
+test("limits each person to 10 repositories an hour", { skip }, async () => {
+  for (let i = 0; i < 10; i += 1) {
+    await repos.createExperiment(reqWith(fakeGithub(), { body: { title: `Sorting ${i}`, institute: "IITK" } }), fakeRes());
+  }
+  await assert.rejects(
+    repos.createExperiment(reqWith(fakeGithub(), { body: { title: "Sorting 10", institute: "IITK" } }), fakeRes()),
+    { statusCode: 429 }
+  );
+  // Someone else can still create.
+  await repos.createExperiment(reqWith(fakeGithub(), { body: { title: "Sorting 10", institute: "IITK" }, login: "admin-two" }), fakeRes());
+});
+
+test("the name check reports invalid, taken and free names", { skip }, async () => {
+  const gh = fakeGithub({ existing: ["exp-bubble-sort-iiith"] });
+  const taken = fakeRes();
+  await repos.checkExperimentName(reqWith(gh, { query: { title: "Bubble Sort", institute: "IIITH" } }), taken);
+  assert.equal(taken.body.available, false);
+  const free = fakeRes();
+  await repos.checkExperimentName(reqWith(gh, { query: { title: "Bubble Sort", institute: "IITB" } }), free);
+  assert.deepEqual([free.body.available, free.body.repoName], [true, "exp-bubble-sort-iitb"]);
+  const bad = fakeRes();
+  await repos.checkExperimentName(reqWith(gh, { query: { title: "x", shortName: "Bad Name", institute: "IITB" } }), bad);
+  assert.equal(bad.body.valid, false);
+});
+
+test("nothing secret is ever logged, and settings are reported by name only", { skip }, async () => {
+  const lines = [];
+  const saved = { log: console.log, error: console.error, warn: console.warn };
+  for (const k of Object.keys(saved)) console[k] = (...a) => lines.push(a.map(String).join(" "));
+  const savedEnv = { ...process.env };
+  process.env.GITHUB_APP_ID = "99";
+  process.env.GITHUB_APP_PRIVATE_KEY = SECRET;
+  try {
+    await repos.createExperiment(reqWith(fakeGithub(), { body: { title: "Logged One", institute: "IITR" } }), fakeRes());
+    await repos.createExperiment(reqWith(fakeGithub({ failGenerate: true }), { body: { title: "Logged Two", institute: "IITR" } }), fakeRes()).catch(() => {});
+    const status = fakeRes();
+    await repos.getStatus({ app: { get: () => undefined } }, status);
+    assert.ok(!JSON.stringify(status.body).includes(SECRET));
+  } finally {
+    Object.assign(console, saved);
+    process.env = savedEnv;
+  }
+  assert.ok(lines.length >= 2);
+  for (const line of lines) assert.ok(!line.includes(SECRET) && !line.includes("BEGIN"), line);
+});
+
+test("without the App settings, creation says what is missing", { skip }, async () => {
+  const savedEnv = { ...process.env };
+  delete process.env.GITHUB_APP_ID;
+  delete process.env.GITHUB_APP_PRIVATE_KEY;
+  try {
+    await assert.rejects(
+      repos.createExperiment(reqWith(undefined, { body: { title: "No Setup", institute: "IITG" } }), fakeRes()),
+      { statusCode: 503, message: /GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY/ }
+    );
+  } finally {
+    process.env = savedEnv;
+  }
+});
+
+// ---------- the real GitHub calls, with GitHub's answers simulated ----------
+
+const { createRepoOps } = require("../github/repo-ops");
+
+const answer = (status, body) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+test("makes exactly the calls repository creation needs, and no others", async () => {
+  const calls = [];
+  let branchTries = 0;
+  const fetch = async (url, options) => {
+    const call = `${options.method} ${url.replace("https://api.github.com", "")}`;
+    calls.push(call);
+    assert.equal(options.headers.authorization, "token inst-token");
+    if (call === "GET /repos/virtual-labs/exp-a-iiith") return answer(404, { message: "Not Found" });
+    if (call.endsWith("/generate")) return answer(201, { html_url: "https://github.com/virtual-labs/exp-a-iiith", default_branch: "main" });
+    if (call === "GET /repos/virtual-labs/exp-a-iiith/branches/main") {
+      branchTries += 1;
+      return branchTries < 3 ? answer(404, { message: "Branch not found" }) : answer(200, { commit: { sha: "c0ffee" } });
+    }
+    if (call.endsWith("/git/refs")) {
+      const { ref } = JSON.parse(options.body);
+      return ref === "refs/heads/testing" ? answer(422, { message: "Reference already exists" }) : answer(201, {});
+    }
+    if (call === "GET /users/ghost-user") return answer(404, { message: "Not Found" });
+    if (call.startsWith("PUT /repos/virtual-labs/exp-a-iiith/collaborators/")) {
+      assert.deepEqual(JSON.parse(options.body), { permission: "push" });
+      return answer(201, {});
+    }
+    return answer(500, { message: `unexpected ${call}` });
+  };
+  const ops = createRepoOps({ owner: "virtual-labs", getToken: async () => "inst-token", sleep: async () => {}, fetch });
+  assert.equal(await ops.repoExists("exp-a-iiith"), false);
+  const made = await ops.generateFromTemplate({ template: "ph3-exp-template", repo: "exp-a-iiith", description: "d" });
+  assert.equal(made.defaultBranch, "main");
+  const sha = await ops.waitForBranch("exp-a-iiith", "main");
+  assert.equal(sha, "c0ffee");
+  assert.equal(await ops.createBranch("exp-a-iiith", "dev", sha), "created");
+  assert.equal(await ops.createBranch("exp-a-iiith", "testing", sha), "exists");
+  assert.equal(await ops.findPerson("ghost-user"), null);
+  await ops.inviteDeveloper("exp-a-iiith", "dev-person");
+  assert.ok(calls.every((c) => !c.startsWith("DELETE") && !c.startsWith("PATCH")));
+  assert.deepEqual(calls[1], "POST /repos/virtual-labs/ph3-exp-template/generate");
+});
+
+test("a GitHub failure becomes a short message without the token", async () => {
+  const fetch = async () => answer(403, { message: "Resource not accessible by integration" });
+  const ops = createRepoOps({ owner: "virtual-labs", getToken: async () => "inst-SECRET", fetch });
+  await assert.rejects(
+    ops.generateFromTemplate({ template: "t", repo: "r", description: "d" }),
+    (e) =>
+      e.message === "Creating the repository from the template failed. GitHub answered 403: Resource not accessible by integration" &&
+      !JSON.stringify(e).includes("SECRET")
+  );
+});

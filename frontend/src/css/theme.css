@@ -1464,3 +1464,195 @@ div[role="row"]:hover {
   color: var(--vl-navy);
   font-style: italic;
 }
+
+/* ---------- Create Repo page ---------- */
+
+.vl-message.warn {
+  border: 1px solid var(--vl-saffron-border);
+  background-color: var(--vl-saffron-lite);
+  color: #7a4a00;
+}
+
+.repo-kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.repo-kind {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 18px;
+  border: 1px solid var(--vl-border);
+  border-radius: 12px;
+  background-color: var(--vl-surface);
+  text-align: left;
+}
+
+.repo-kind:hover {
+  border-color: var(--vl-saffron-border);
+}
+
+.repo-kind.on {
+  border: 2px solid var(--vl-saffron);
+  padding: 13px 17px;
+  background-color: var(--vl-saffron-lite);
+}
+
+.repo-kind-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--vl-navy);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.repo-kind-sub {
+  color: var(--vl-muted);
+  font-size: 13px;
+}
+
+.repo-form {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+  gap: 24px;
+}
+
+@media (max-width: 1000px) {
+  .repo-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+.repo-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  align-content: start;
+}
+
+.repo-wide {
+  grid-column: 1 / -1;
+}
+
+.repo-fields .filter-label {
+  margin-bottom: 0;
+}
+
+.repo-mono {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.repo-hint {
+  color: var(--vl-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.repo-hint-button {
+  font-size: 12px;
+}
+
+.repo-person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--vl-text);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.repo-person img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+.repo-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--vl-sec-border);
+  border-radius: 12px;
+  background-color: var(--vl-page);
+  align-self: start;
+}
+
+.repo-preview-name {
+  color: var(--vl-navy);
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.repo-preview-owner {
+  color: var(--vl-muted);
+  font-weight: 400;
+}
+
+.repo-preview-state {
+  font-size: 13px;
+}
+
+.repo-muted {
+  color: var(--vl-muted);
+}
+
+.repo-good {
+  color: #2e7d32;
+  font-weight: 600;
+}
+
+.repo-bad {
+  color: var(--vl-red);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.repo-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.repo-facts dt {
+  color: var(--vl-muted);
+  font-weight: 600;
+}
+
+.repo-facts dd {
+  margin: 0;
+  color: var(--vl-text);
+  overflow-wrap: anywhere;
+}
+
+.repo-preview .btn-p {
+  align-self: flex-start;
+}
+
+.repo-status.creating {
+  background-color: var(--vl-sec-bg);
+  color: var(--vl-navy);
+}
+
+.repo-status.partial {
+  background-color: #fff3e0;
+  color: #e65100;
+}
+
+.repo-status.failed {
+  background-color: #fdf1f1;
+  color: var(--vl-red);
+}
+
+.repo-error-text {
+  max-width: 360px;
+  margin-top: 4px;
+  color: var(--vl-muted);
+  font-size: 12px;
+}

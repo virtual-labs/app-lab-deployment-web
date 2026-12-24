@@ -9,7 +9,7 @@ import { useCurrentUser, ROLE_LABELS } from "../utils/useCurrentUser";
 const ROLE_HELP = {
   viewer: "Search labs, read descriptors, see Hosting Info",
   deployer: "Viewer, plus add labs, edit descriptors, deploy and revert",
-  admin: "Deployer, plus manage users on this page",
+  admin: "Deployer, plus create repositories and manage users on this page",
 };
 
 const errorText = (error) =>

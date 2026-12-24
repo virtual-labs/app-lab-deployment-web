@@ -21,6 +21,7 @@ import AnalyticsTable from "./components/AnalyticsTable";
 import { useParams } from "react-router-dom";
 import ExperimentTable from "./components/ExperimentTable";
 import UsersPage from "./components/UsersPage";
+import CreateRepoPage from "./components/repos/CreateRepoPage";
 import DashboardPage from "./components/dashboard/DashboardPage";
 import { CurrentUserProvider } from "./utils/useCurrentUser";
 
@@ -33,6 +34,7 @@ function Main() {
   const [showDeployTab, setShowDeployTab] = useState(false);
   const [viewAnalytics, setViewAnalytics] = useState(false);
   const [viewUsers, setViewUsers] = useState(false);
+  const [viewCreateRepo, setViewCreateRepo] = useState(false);
   const [viewDashboard, setViewDashboard] = useState(false);
   const [accessError, setAccessError] = useState("");
 
@@ -126,16 +128,20 @@ function Main() {
                 viewAnalytics={viewAnalytics}
                 setViewUsers={setViewUsers}
                 viewUsers={viewUsers}
+                setViewCreateRepo={setViewCreateRepo}
+                viewCreateRepo={viewCreateRepo}
                 setViewDashboard={setViewDashboard}
                 viewDashboard={viewDashboard}
                 viewExpInfo={viewExpInfo}
               >
             {!viewExpInfo && viewDashboard && <DashboardPage />}
             {!viewExpInfo && !viewDashboard && viewUsers && <UsersPage />}
+            {!viewExpInfo && !viewDashboard && !viewUsers && viewCreateRepo && <CreateRepoPage />}
             {!viewExpInfo &&
               !viewDashboard &&
               !viewAnalytics &&
               !viewUsers &&
+              !viewCreateRepo &&
               (showDeployTab ? (
                 <DeployLabComponent />
               ) : (
@@ -149,7 +155,7 @@ function Main() {
                   }}
                 />
               ))}
-            {!viewExpInfo && !viewDashboard && !viewUsers && viewAnalytics && <AnalyticsComponent />}
+            {!viewExpInfo && !viewDashboard && !viewUsers && !viewCreateRepo && viewAnalytics && <AnalyticsComponent />}
             {viewExpInfo && <ExperimentTable labName={labname} />}
               </NavBar>
           </div>

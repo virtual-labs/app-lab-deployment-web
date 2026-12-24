@@ -18,6 +18,8 @@ const NavBar = ({
   viewExpInfo,
   viewUsers,
   setViewUsers,
+  viewCreateRepo,
+  setViewCreateRepo,
   viewDashboard,
   setViewDashboard,
   children,
@@ -184,6 +186,7 @@ const NavBar = ({
       count: deployLabList.length,
     },
     { key: "hosting", label: "Hosting Info", icon: <ServerIcon /> },
+    isAdmin && { key: "create-repo", label: "Create Repo", icon: <RepoIcon />, group: "Admin" },
     isAdmin && { key: "users", label: "Users", icon: <UsersIcon />, group: "Admin" },
   ].filter(Boolean);
 
@@ -211,6 +214,8 @@ const NavBar = ({
     ? "dashboard"
     : viewUsers
     ? "users"
+    : viewCreateRepo
+    ? "create-repo"
     : viewAnalytics
     ? "hosting"
     : showDeployTab
@@ -223,6 +228,7 @@ const NavBar = ({
     setShowDeployTab(key === "deploy");
     setViewAnalytics(key === "hosting");
     setViewUsers(key === "users");
+    setViewCreateRepo(key === "create-repo");
     setViewDashboard(key === "dashboard");
   };
 
@@ -410,6 +416,14 @@ const Icon = ({ children, size = 20 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {children}
   </svg>
+);
+
+const RepoIcon = () => (
+  <Icon>
+    <path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v16H7.5A2.5 2.5 0 0 0 5 20.5z" />
+    <path d="M5 20.5A2.5 2.5 0 0 0 7.5 23H19v-5" />
+    <path d="M12 7v6M9 10h6" />
+  </Icon>
 );
 
 const DashboardIcon = () => (

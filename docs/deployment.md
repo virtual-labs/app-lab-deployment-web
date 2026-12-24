@@ -44,6 +44,9 @@ that branch deploy by themselves; other branches are skipped.
 | `DATABASE_URL` | Supabase transaction pooler (port 6543) |
 | `MIGRATION_DATABASE_URL` | Supabase session pooler (port 5432), used by migrations during the build |
 | `DATABASE_CA_CERT` | Supabase CA certificate on one line, `\n` between lines |
+| `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` | the virtual-labs GitHub App, for the Create Repo page (see below). Mark both **Sensitive** |
+| `GITHUB_APP_INSTALLATION_ID` | optional: found automatically from `GITHUB_OWNER` |
+| `EXPERIMENT_TEMPLATE_REPO` | optional: defaults to `ph3-exp-template` |
 
 ## Users and roles
 
@@ -55,12 +58,61 @@ managed on the **Users** page (admins only, in the page menu). The first admin,
 | --- | --- |
 | Viewer | search labs, read descriptors, see Hosting Info and experiments |
 | Deployer | everything a Viewer can, plus add labs, edit descriptors, deploy and revert |
-| Admin | everything a Deployer can, plus add users, change roles, turn access off |
+| Admin | everything a Deployer can, plus create repositories, add users, change roles, turn access off |
 
 The server checks the role on every request, so a change applies at once.
 The app always keeps at least one active admin, and an admin cannot remove
 themselves. `ALLOWED_GITHUB_USERS` is no longer used and can be deleted from
 Vercel.
+
+## Create Repo (GitHub App for creating repositories)
+
+The **Create Repo** page (admins only) creates experiment repositories in the
+organization: `exp-<short-name>-<institute>`, public, from
+`ph3-exp-template`, with `main`, `dev` and `testing` branches, and optionally
+invites the experiment's developer with **write** access (never admin). The
+server builds and checks every name; a repository is never changed or
+deleted from the app. Each person can create 10 an hour, and everyone
+together 30. Every request, including failures, is kept in the
+`repo_requests` table (migration `006_repo_requests`) and listed on the page.
+
+The calls are made by a GitHub App, not by the signed-in person's token. The
+App's private key lives only in Vercel's Production settings; it is never in
+the repository, never sent to the browser, and never written to the logs.
+
+### One-time setup (an owner of the virtual-labs organization)
+
+1. In GitHub, open the **virtual-labs** organization's **Settings >
+   Developer settings > GitHub Apps > New GitHub App**.
+   - Name: for example `Virtual Labs Repo Creator`. Homepage URL: the Vercel site.
+   - **Webhook**: untick **Active** (the app does not use webhooks).
+   - **Repository permissions**: **Administration: Read and write** (create
+     repositories, invite the developer), **Contents: Read and write** (make
+     the `dev` and `testing` branches). **Metadata: Read-only** is added by
+     GitHub. Leave every other permission, including all **Organization
+     permissions** and **Workflows**, at **No access**.
+   - **Where can this GitHub App be installed?**: **Only on this account**.
+2. Create it, and note the **App ID** at the top of its page.
+3. Under **Private keys**, choose **Generate a private key**. A `.pem` file downloads.
+4. **Install App** > **virtual-labs** > **All repositories** (new repositories
+   do not exist yet, so the App cannot be limited to a list).
+5. In `ph3-exp-template`'s **Settings**, make sure **Template repository** is ticked.
+6. In Vercel, **Settings > Environment Variables**, add for **Production only**
+   (not Preview or Development), marked **Sensitive**:
+   - `GITHUB_APP_ID`: the App ID
+   - `GITHUB_APP_PRIVATE_KEY`: the whole text of the `.pem` file, including
+     the `-----BEGIN` and `-----END` lines
+7. **Delete the `.pem` file** from the computer. `*.pem` is git-ignored, but
+   the only copy should be in Vercel. If it is needed again, generate a new key.
+8. Redeploy. The Create Repo page then shows the form without the
+   "not set up yet" notice.
+
+### If the key may have leaked
+In the App's settings, delete the private key under **Private keys**: the key
+and every token made from it stop working at once. Generate a new one and
+put it in Vercel. What the App did is in the organization's **Settings >
+Audit log** (filter by the App's name). An org owner can also suspend or
+uninstall the App at any time.
 
 ## Dashboard
 
