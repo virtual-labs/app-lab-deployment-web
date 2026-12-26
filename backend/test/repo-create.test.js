@@ -261,8 +261,9 @@ test("creates the repository, the dev and testing branches, and invites the deve
   assert.deepEqual(gh.log, [
     ["generate", "ph3-exp-template", "exp-bubble-sort-iiith", "This experiment belongs to Data Structures Lab . Full Name: Bubble Sort"],
     ["wait", "exp-bubble-sort-iiith", "main"],
-    ["branch", "exp-bubble-sort-iiith", "dev", "abc123"],
     ["branch", "exp-bubble-sort-iiith", "testing", "abc123"],
+    ["wait", "exp-bubble-sort-iiith", "testing"],
+    ["branch", "exp-bubble-sort-iiith", "dev", "abc123"],
     ["homepage", "exp-bubble-sort-iiith", "https://virtual-labs.github.io/exp-bubble-sort-iiith/"],
     ["topics", "exp-bubble-sort-iiith", ["iiith", "phase-4"]],
     ["invite", "exp-bubble-sort-iiith", "dev-person"],

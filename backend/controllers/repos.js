@@ -10,7 +10,8 @@ const { isGithubLogin } = require("../db/users");
 const requests = require("../db/repo-requests");
 
 const EXPERIMENT_TEMPLATE = () => process.env.EXPERIMENT_TEMPLATE_REPO || "ph3-exp-template";
-const EXTRA_BRANCHES = ["dev", "testing"];
+// Made in this order: testing from main, then dev from testing.
+const EXTRA_BRANCHES = ["testing", "dev"];
 // The standard GitHub Pages address of a repository in the organization.
 const pagesAddress = (repo) => `https://${String(process.env.GITHUB_OWNER || "").toLowerCase()}.github.io/${repo}/`;
 
@@ -268,16 +269,24 @@ const createExperiment = async (req, res) => {
   // not undone.
   const problems = [];
   try {
-    const sha = await ops.waitForBranch(built.repoName, created.defaultBranch);
-    for (const branch of EXTRA_BRANCHES) {
+    // testing from main, then dev from testing.
+    const mainSha = await ops.waitForBranch(built.repoName, created.defaultBranch);
+    let testingSha = null;
+    try {
+      await ops.createBranch(built.repoName, "testing", mainSha);
+      testingSha = await ops.waitForBranch(built.repoName, "testing");
+    } catch (error) {
+      problems.push(`${error.message}; the dev branch was not created either, because it is made from testing`);
+    }
+    if (testingSha) {
       try {
-        await ops.createBranch(built.repoName, branch, sha);
+        await ops.createBranch(built.repoName, "dev", testingSha);
       } catch (error) {
         problems.push(error.message);
       }
     }
   } catch (error) {
-    problems.push(`${error.message}; the dev and testing branches were not created`);
+    problems.push(`${error.message}; the testing and dev branches were not created`);
   }
   // The website link, then Pages if the gh-pages branch is already there
   // (usually it is not yet: the deployment workflow makes it).
