@@ -1,6 +1,7 @@
 import React from "react";
 import axios from "axios";
 import { REPOS_API } from "../../utils/config_data";
+import LabRepoForm from "./LabRepoForm";
 
 // Admins only: creates repositories in the GitHub organization through the
 // virtual-labs GitHub App. The server builds and checks every name, and
@@ -136,10 +137,8 @@ function CreateRepoPage() {
             className={`repo-kind ${kind === "lab" ? "on" : ""}`}
             onClick={() => setKind("lab")}
           >
-            <span className="repo-kind-title">
-              Lab repository <span className="nav-badge">Coming next</span>
-            </span>
-            <span className="repo-kind-sub">A whole lab, with its experiments listed</span>
+            <span className="repo-kind-title">Lab repository</span>
+            <span className="repo-kind-sub">A whole lab from a hosting request, with its lab-descriptor.json</span>
           </button>
         </div>
 
@@ -165,16 +164,7 @@ function CreateRepoPage() {
           />
         )}
 
-        {kind === "lab" && (
-          <section className="vl-section">
-            <div className="vl-section-head">
-              <h2 className="vl-section-title">Lab repository</h2>
-            </div>
-            <div className="vl-section-body text-gray-600">
-              Creating lab repositories comes next, once its details are agreed.
-            </div>
-          </section>
-        )}
+        {kind === "lab" && !loading && <LabRepoForm status={status} onCreated={loadHistory} />}
       </div>
 
       <History requests={history} loading={loading} onChanged={loadHistory} />
@@ -793,7 +783,7 @@ function History({ requests, loading, onChanged }) {
   const [pages, setPages] = React.useState({});
   const [busyAll, setBusyAll] = React.useState(false);
 
-  const waiting = requests.filter((r) => ["created", "partial"].includes(r.status) && !r.pagesUrl);
+  const waiting = requests.filter((r) => r.kind === "experiment" && ["created", "partial"].includes(r.status) && !r.pagesUrl);
 
   const setupOne = async (r) => {
     setPages((p) => ({ ...p, [r.id]: { busy: true } }));
@@ -856,7 +846,7 @@ function History({ requests, loading, onChanged }) {
             )}
             {requests.map((r) => {
               const p = pages[r.id];
-              const canPages = ["created", "partial"].includes(r.status);
+              const canPages = r.kind === "experiment" && ["created", "partial"].includes(r.status);
               return (
                 <tr key={r.id}>
                   <td className="text-gray-600 whitespace-nowrap">
@@ -885,7 +875,11 @@ function History({ requests, loading, onChanged }) {
                   <td className="repo-exp-cell">
                     {r.title}
                     <span className="text-gray-500"> · {r.institute}</span>
-                    {r.labName && <div className="repo-small text-gray-500">{r.labName}</div>}
+                    {r.kind === "lab" ? (
+                      <div className="repo-small text-gray-500">Lab repository · {r.baseUrl}</div>
+                    ) : (
+                      r.labName && <div className="repo-small text-gray-500">{r.labName}</div>
+                    )}
                   </td>
                   <td className="text-gray-600 whitespace-nowrap">
                     {(r.developers || []).map((d) => (

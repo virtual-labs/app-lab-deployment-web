@@ -22,6 +22,7 @@ const toRequest = (row) => ({
   repoUrl: row.repo_url,
   error: row.error,
   pagesUrl: row.pages_url || null,
+  baseUrl: row.base_url || null,
   pagesEnabledAt: row.pages_enabled_at || null,
   createdAt: row.created_at,
   finishedAt: row.finished_at,
@@ -70,8 +71,8 @@ const startRequest = async (request, db = { query }) => {
   const { rows } = await db.query(
     `insert into repo_requests
        (kind, repo_name, title, institute, lab_id, template, developer_login, requested_by,
-      issue_url, lab_name, topics, developers)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      issue_url, lab_name, topics, developers, base_url, descriptor)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
      on conflict do nothing
      returning *`,
     [
@@ -87,6 +88,8 @@ const startRequest = async (request, db = { query }) => {
       request.labName || null,
       request.topics || [],
       request.developers || [],
+      request.baseUrl || null,
+      request.descriptor ? JSON.stringify(request.descriptor) : null,
     ]
   );
   return rows[0] ? toRequest(rows[0]) : null;
@@ -117,6 +120,21 @@ const savePages = async (id, url, db = { query }) => {
   return rows[0] ? toRequest(rows[0]) : null;
 };
 
+// Is this lab base address already used, by a hosted lab or by a lab
+// repository created from the app?
+const baseUrlInUse = async (baseUrl, db = { query }) => {
+  const { rows } = await db.query(
+    `select repo_name from labs
+      where lower(regexp_replace(coalesce(lab_url, ''), '^https?://|/+$', '', 'g')) = lower($1)
+     union all
+     select repo_name from repo_requests
+      where lower(base_url) = lower($1) and status in ('creating', 'created', 'partial')
+     limit 1`,
+    [baseUrl]
+  );
+  return rows[0] ? rows[0].repo_name : null;
+};
+
 const listRequests = async ({ limit = 100 } = {}, db = { query }) => {
   const { rows } = await db.query(
     `select r.*, l.lab_name as linked_lab_name
@@ -137,6 +155,7 @@ module.exports = {
   finishRequest,
   listRequests,
   findRequest,
+  baseUrlInUse,
   savePages,
   toRequest,
 };

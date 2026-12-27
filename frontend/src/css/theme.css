@@ -1827,3 +1827,41 @@ table.min-w-full td {
   gap: 10px;
   font-size: 13px;
 }
+
+/* ---------- Create Repo: lab repository ---------- */
+
+.lab-fields {
+  display: grid;
+}
+
+.lab-cell-wide {
+  width: 100%;
+  min-width: 220px;
+}
+
+.lab-cell-tag {
+  width: 100px;
+}
+
+.lab-problems {
+  margin: 6px 0 0 18px;
+  list-style: disc;
+  text-align: left;
+}
+
+.lab-preview {
+  max-height: 420px;
+  overflow: auto;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--vl-border);
+  border-radius: 8px;
+  background-color: var(--vl-page);
+  color: var(--vl-text);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

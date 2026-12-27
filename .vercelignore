@@ -4,3 +4,6 @@ backend/import-report.json
 docs/img
 **/node_modules
 frontend/build
+
+# Local handover note: kept on this computer only
+docs/handover.md

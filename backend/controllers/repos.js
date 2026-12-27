@@ -337,6 +337,9 @@ const setupPages = async (req, res) => {
   if (!["created", "partial"].includes(request.status) || !request.repoUrl) {
     throw new BadRequestError(`${request.repoName} was not created, so Pages cannot be set up`);
   }
+  if (request.kind !== "experiment") {
+    throw new BadRequestError("Pages is only set up for experiment repositories");
+  }
   if (request.pagesEnabledAt) {
     return res.status(StatusCodes.OK).json({ request, already: true });
   }
@@ -379,6 +382,9 @@ module.exports = {
   setupPages,
   getLimits,
   limitStatus,
+  getOps,
+  httpError,
+  logOutcome,
   PER_PERSON_PER_HOUR,
   EVERYONE_PER_HOUR,
 };

@@ -180,4 +180,7 @@ module.exports = {
   MAX_SHORT,
   MAX_TITLE,
   MAX_LIST,
+  SLUG,
+  SMALL_WORDS,
+  wordsOf,
 };

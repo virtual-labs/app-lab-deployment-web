@@ -47,6 +47,7 @@ that branch deploy by themselves; other branches are skipped.
 | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` | the virtual-labs GitHub App, for the Create Repo page (see below). Mark both **Sensitive** |
 | `GITHUB_APP_INSTALLATION_ID` | optional: found automatically from `GITHUB_OWNER` |
 | `EXPERIMENT_TEMPLATE_REPO` | optional: defaults to `ph3-exp-template` |
+| `LAB_TEMPLATE_REPO` | optional: defaults to `ph3-lab-template` |
 
 ## Users and roles
 
@@ -102,12 +103,43 @@ opens the issue; paste it in the comment box, check it, and choose
 The server builds and checks every name; a repository is never changed or
 deleted from the app. Each person can create 30 an hour, and everyone
 together 60. Every request, including failures, is kept in the
-`repo_requests` table with its issue link (migrations `006` to `008`) and
+`repo_requests` table with its issue link (migrations `006` to `008`, and `010` for labs) and
 listed on the page.
 
 The calls are made by a GitHub App, not by the signed-in person's token. The
 App's private key lives only in Vercel's Production settings; it is never in
 the repository, never sent to the browser, and never written to the logs.
+
+### Lab repositories
+
+The second option on the Create Repo page creates a **lab repository** from a
+lab hosting request issue (e.g. `engineers-forum` issue 1221):
+
+1. Paste the issue link and choose **Read the issue**. The app reads the issue
+   (GitHub App, Issues: Read-only) and fills in the form: Lab Name, Phase
+   (`2`, `3` or `3-ext`), Broad Area (suggested from the Discipline),
+   Introduction, Objective (bullets become an HTML list), Course alignment
+   (the paragraph, then one line per table row), Target audience (lines
+   starting with "UG" under UG, the rest under PG) and the experiments table
+   (name, repository, tag from `Main/v1.0.0` → `v1.0.0`). The institute comes
+   from the experiment repository names.
+2. The repository name `lab-<short-name>-<institute>` (DLBG → `dei`) and the
+   base address `<initials>-<institute>.vlabs.ac.in` are suggested; both can be
+   edited.
+3. **Check**: every experiment repository must exist and have the tag given;
+   the lab repository name and base address must be free (base addresses of
+   hosted labs and of labs created from the app). Anything missing blocks
+   creation. The page shows the exact `lab-descriptor.json` (same field order
+   as the labs made by hand).
+4. **Create lab repository**: public, from `ph3-lab-template`, `main` only,
+   described as `This repository contains lab content of <Lab Name> Virtual
+   Lab <INSTITUTE>.`; `lab-descriptor.json` is replaced in one commit (the
+   template's own copy is not valid JSON). No developer access, topics,
+   website, Pages or issue comment. The server repeats every check before
+   creating. The request (with the descriptor) is kept in `repo_requests`
+   (migration `010`).
+
+Hosting the lab afterwards is unchanged (Deploy List).
 
 ### One-time setup (an owner of the virtual-labs organization)
 
@@ -118,7 +150,8 @@ the repository, never sent to the browser, and never written to the logs.
    - **Repository permissions**: **Administration: Read and write** (create
      repositories, set topics and the website link, invite the developers),
      **Contents: Read and write** (make the `dev` and `testing` branches),
-     **Pages: Read and write** (switch on GitHub Pages from `gh-pages`). **Metadata: Read-only** is added by
+     **Pages: Read and write** (switch on GitHub Pages from `gh-pages`),
+     **Issues: Read-only** (read lab hosting requests). **Metadata: Read-only** is added by
      GitHub. Leave every other permission, including all **Organization
      permissions** and **Workflows**, at **No access**.
    - **Where can this GitHub App be installed?**: **Only on this account**.

@@ -144,6 +144,52 @@ const createRepoOps = ({ owner, getToken, resetToken = () => {}, sleep = wait, f
       }
     });
 
+  // A forum issue (needs the App's Issues: Read-only permission).
+  const readIssue = (repo, number) =>
+    step("Reading the issue", async (octokit) => {
+      const { data } = await octokit.issues.get({ owner, repo, issue_number: number });
+      return { title: data.title || "", body: data.body || "", url: data.html_url, state: data.state };
+    });
+
+  // true if the repository has this tag.
+  const tagExists = async (repo, tag) => {
+    try {
+      await (await client()).request("GET /repos/{owner}/{repo}/git/ref/tags/{tag}", { owner, repo, tag });
+      return true;
+    } catch (error) {
+      if (error.status === 404) return false;
+      throw new GithubCallError(`Checking ${repo} for ${tag}`, error);
+    }
+  };
+
+  // Replaces one file on a branch in one commit. Used only on a repository the
+  // app has just created (the lab's lab-descriptor.json). The template's copy
+  // can take a few seconds to appear in a new repository.
+  const replaceFile = async (repo, path, content, message, { branch = "main", tries = 15, delayMs = 1000 } = {}) => {
+    let sha;
+    for (let i = 0; i < tries && !sha; i += 1) {
+      try {
+        const { data } = await (await client()).repos.getContent({ owner, repo, path, ref: branch });
+        sha = data.sha;
+      } catch (error) {
+        if (error.status !== 404) throw new GithubCallError(`Reading ${path}`, error);
+        await sleep(delayMs);
+      }
+    }
+    return step(`Writing ${path}`, async (octokit) => {
+      const { data } = await octokit.repos.createOrUpdateFileContents({
+        owner,
+        repo,
+        path,
+        message,
+        content: Buffer.from(content, "utf8").toString("base64"),
+        branch,
+        ...(sha ? { sha } : {}),
+      });
+      return { commit: data.commit && data.commit.sha };
+    });
+  };
+
   // Sets the topics shown in the repository's About section.
   const setTopics = (repo, names) =>
     step("Adding the topics", async (octokit) => {
@@ -167,6 +213,9 @@ const createRepoOps = ({ owner, getToken, resetToken = () => {}, sleep = wait, f
     setTopics,
     findPerson,
     inviteDeveloper,
+    readIssue,
+    tagExists,
+    replaceFile,
   };
 };
 
