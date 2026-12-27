@@ -8,8 +8,9 @@ import { useCurrentUser, ROLE_LABELS } from "../utils/useCurrentUser";
 
 const ROLE_HELP = {
   viewer: "Search labs, read descriptors, see Hosting Info",
+  reporter: "Viewer, plus edit the Reported date on the Dashboard",
   deployer: "Viewer, plus add labs, edit descriptors, deploy and revert",
-  admin: "Deployer, plus create repositories and manage users on this page",
+  admin: "Deployer, plus edit reported dates, create repositories and manage users on this page",
 };
 
 const errorText = (error) =>
@@ -120,7 +121,7 @@ function UsersPage() {
       else acc.off += 1;
       return acc;
     },
-    { admin: 0, deployer: 0, viewer: 0, off: 0 }
+    { admin: 0, deployer: 0, reporter: 0, viewer: 0, off: 0 }
   );
 
   const shown = users.filter((u) => {
@@ -140,6 +141,7 @@ function UsersPage() {
         {[
           ["Admins", counts.admin, "Manage users"],
           ["Deployers", counts.deployer, "Add labs, deploy, revert"],
+          ["Reporters", counts.reporter, "Edit reported dates"],
           ["Viewers", counts.viewer, "Read only"],
           ["Access turned off", counts.off, "Cannot sign in"],
         ].map(([label, value, sub]) => (
@@ -172,6 +174,7 @@ function UsersPage() {
             Role
             <select className="filter-input w-40" value={role} onChange={(e) => setRole(e.target.value)}>
               <option value="viewer">Viewer</option>
+              <option value="reporter">Reporter</option>
               <option value="deployer">Deployer</option>
               <option value="admin">Admin</option>
             </select>
@@ -264,6 +267,7 @@ function UsersPage() {
                       aria-label={`Role of ${u.login}`}
                     >
                       <option value="viewer">Viewer</option>
+                      <option value="reporter">Reporter</option>
                       <option value="deployer">Deployer</option>
                       <option value="admin">Admin</option>
                     </select>

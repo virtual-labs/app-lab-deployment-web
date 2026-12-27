@@ -30,6 +30,7 @@ function ExperimentTable({ labName }) {
             selector: (row) => row[key],
             sortable: true,
             wrap: true,
+            center: true,
           });
         }
         setColumns(newColumns);

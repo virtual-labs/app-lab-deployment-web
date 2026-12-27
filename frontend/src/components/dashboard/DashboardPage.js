@@ -4,13 +4,13 @@ import { SEARCH_API } from "../../utils/config_data";
 import { phaseLabel, comparePhases } from "../../utils/phases";
 import { fyStart, fyLabel, fyShort, currentFyStart } from "../../utils/financialYear";
 import DashboardLabs from "./DashboardLabs";
+import DashboardFilters, { NO_FILTERS, filterLabs, hasFilters } from "./DashboardFilters";
 
 // Dashboard of everything hosted on Virtual Labs, for every role.
 // Summary: totals, a card per phase, and institute-wise and domain-wise
-// tables. All labs: the full list with filters. Summaries are worked out here
-// from the lab list, so they always agree with it.
-
-const NO_FILTERS = { search: "", institute: "", domain: "", phase: "" };
+// tables. All labs: the full list. Both tabs share the same filters, and the
+// summaries are worked out here from the filtered lab list, so they always
+// agree with it.
 
 const formatDate = (iso) => {
   if (!iso) return "";
@@ -67,12 +67,22 @@ function DashboardPage() {
     () => [...new Set(labs.map((l) => l.phase))].sort(comparePhases),
     [labs]
   );
+  const shownLabs = React.useMemo(() => filterLabs(labs, filters), [labs, filters]);
+  const shownPhases = React.useMemo(
+    () => [...new Set(shownLabs.map((l) => l.phase))].sort(comparePhases),
+    [shownLabs]
+  );
 
-  // Open the lab list filtered to one institute, domain or phase.
+  // Open the lab list narrowed to one institute, domain or phase, on top of
+  // the filters already set.
   const showLabs = (changes) => {
-    setFilters({ ...NO_FILTERS, ...changes });
+    setFilters((f) => ({ ...f, ...changes }));
     setTab("labs");
   };
+
+  // After a Reported date is saved, show it without reloading the page.
+  const updateLab = (repoName, changes) =>
+    setLabs((all) => all.map((l) => (l.repoName === repoName ? { ...l, ...changes } : l)));
 
   return (
     <div className="flex flex-1 flex-col overflow-auto" ref={scrollRef}>
@@ -104,17 +114,21 @@ function DashboardPage() {
       {error && <div className="vl-message error mx-6 my-3">{error}</div>}
       {loading && <div className="mx-6 my-6 text-gray-500">Loading the dashboard...</div>}
 
+      {!loading && !error && (
+        <div className="px-6 pt-4">
+          <DashboardFilters labs={labs} phases={phases} filters={filters} setFilters={setFilters} shown={shownLabs.length} />
+        </div>
+      )}
       {!loading && !error && tab === "summary" && (
-        <Summary labs={labs} phases={phases} showLabs={showLabs} />
+        <Summary labs={shownLabs} phases={shownPhases} showLabs={showLabs} />
       )}
       {!loading && !error && tab === "labs" && (
         <DashboardLabs
           labs={labs}
-          phases={phases}
-          filters={filters}
-          setFilters={setFilters}
-          clearFilters={() => setFilters(NO_FILTERS)}
+          rows={shownLabs}
+          filtered={hasFilters(filters)}
           formatDate={formatDate}
+          onLabChanged={updateLab}
         />
       )}
     </div>

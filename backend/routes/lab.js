@@ -16,8 +16,9 @@ const {
   getDeployedLabs,
   getWorkflowList,
   getDashboard,
+  updateReportedDate,
 } = require("../controllers/lab");
-const { requireRole } = require("../middleware/require-role");
+const { requireRole, requireAnyRole } = require("../middleware/require-role");
 
 // Reading is open to every signed-in user (Viewer and up). Anything that
 // changes a repository, starts a workflow or records a hosting needs Deployer.
@@ -25,6 +26,8 @@ const deployer = requireRole("deployer");
 
 router.route("/").get(getLabs);
 router.route("/dashboard").get(getDashboard);
+// The Reported date on the Dashboard: Admins and Reporters only.
+router.route("/dashboard/reported-date").patch(requireAnyRole("admin", "reporter"), updateReportedDate);
 router.route("/get_descriptor").get(getLabDescriptor);
 router.route("/commit_descriptor").post(deployer, commitDescriptor);
 router.route("/add_lab").post(deployer, addLab);

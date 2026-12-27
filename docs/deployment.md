@@ -57,8 +57,9 @@ managed on the **Users** page (admins only, in the page menu). The first admin,
 | Role | Can |
 | --- | --- |
 | Viewer | search labs, read descriptors, see Hosting Info and experiments |
+| Reporter | everything a Viewer can, plus edit the **Reported date** on the Dashboard's All labs tab |
 | Deployer | everything a Viewer can, plus add labs, edit descriptors, deploy and revert |
-| Admin | everything a Deployer can, plus create repositories, add users, change roles, turn access off |
+| Admin | everything a Deployer can, plus edit the Reported date, create repositories, add users, change roles, turn access off |
 
 The server checks the role on every request, so a change applies at once.
 The app always keeps at least one active admin, and an admin cannot remove
@@ -145,15 +146,23 @@ uninstall the App at any time.
 
 ## Dashboard
 
-The **Dashboard** page (every role; Viewers start on it) shows what is hosted on
-Virtual Labs, read from the `labs` table:
+The **Dashboard** page (every role; Viewers and Reporters start on it) shows
+what is hosted on Virtual Labs, read from the `labs` table. The filters at the
+top (search, institute, domain, phase) apply to both tabs:
 
 - **Summary:** totals, a card per phase, and institute-wise and domain-wise
-  tables with labs, experiments and labs per phase. Clicking a phase card or a
-  row opens the lab list filtered to it.
+  tables with labs, experiments and labs per phase, all for the labs that
+  match the filters. Clicking a phase card or a row opens the lab list
+  narrowed to it, on top of the filters already set.
 - **All labs:** every hosted lab with institute, domain, phase, number of
-  experiments (links to the lab's experiment list), last update and version,
-  with filters and a CSV download.
+  experiments (links to the lab's experiment list), first hosted, last update,
+  **Reported date** and version, with a CSV download of what is shown.
+- **Reported date** (`labs.reported_on`): one date per lab. Admins and
+  Reporters can set or clear it with the pencil in its cell; it cannot be in
+  the future. Who changed it last and when is kept (`reported_by`,
+  `reported_updated_at`). Migration `009` filled in starting values: a fixed
+  made-up date inside the financial year of each lab's First Hosted Date, to
+  be corrected by Reporters.
 
 - **Financial Year wise summary:** labs and experiments developed per
   financial year (April to March), from 2009-10 to the current year, by each

@@ -945,8 +945,7 @@ body,
   background-color: var(--vl-navy);
 }
 
-/* Summary tables: headings and figures centred in their columns, as on the
-   portal; only the institute or domain name is left-aligned. */
+/* Summary tables: headings, names and figures centred in their columns. */
 .dash-table th,
 .dash-table td {
   text-align: center;
@@ -954,7 +953,7 @@ body,
 
 .dash-table th.name,
 .dash-table td.name {
-  text-align: left;
+  text-align: center;
 }
 
 .dash-table .num,
@@ -1762,4 +1761,69 @@ div[role="row"]:hover {
 
 .repo-limit-note {
   margin: 12px 16px 0;
+}
+
+/* ---------- Every table: headings and cells centred ---------- */
+
+.users-table th,
+.users-table td,
+.deploy-table th,
+.deploy-table td,
+table.min-w-full th,
+table.min-w-full td {
+  text-align: center;
+  vertical-align: middle;
+}
+
+/* Cell contents laid out in a row (a picture and a name, buttons) sit in the
+   middle of the cell too. */
+.users-table td > .flex,
+.users-table td > div[class*="flex"],
+.users-table td > span[class*="flex"],
+.deploy-table td > .flex,
+.deploy-table td > div[class*="flex"] {
+  justify-content: center;
+}
+
+.users-table td .users-avatar {
+  flex-shrink: 0;
+}
+
+/* Reported date on the Dashboard */
+.reported-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.reported-edit {
+  padding: 0 4px;
+  border-radius: 4px;
+  color: var(--vl-muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.reported-edit:hover {
+  background-color: var(--vl-saffron-lite);
+  color: var(--vl-saffron);
+}
+
+.reported-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.reported-input {
+  padding: 3px 6px;
+  font-size: 13px;
+}
+
+.reported-actions {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
 }

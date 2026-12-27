@@ -182,7 +182,7 @@ function AnalyticsTable() {
         wrap: true,
         width: col.width,
       })),
-    ],
+    ].map((column) => ({ ...column, center: true })),
     []
   );
 
@@ -393,6 +393,7 @@ const dashboardTableStyle = {
       letterSpacing: "0.05em",
       textTransform: "uppercase",
       whiteSpace: "normal",
+      textAlign: "center",
     },
   },
   rows: {
@@ -405,6 +406,8 @@ const dashboardTableStyle = {
       fontSize: "14px",
       paddingTop: "10px",
       paddingBottom: "10px",
+      textAlign: "center",
+      "& div": { textAlign: "center" },
     },
   },
 };

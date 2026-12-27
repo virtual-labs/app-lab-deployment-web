@@ -104,8 +104,8 @@ function Main() {
       }
       response = await response.json();
       setUserInfo({ ...(response.info || {}), role: response.role });
-      // Viewers cannot deploy, so they start on the Dashboard.
-      if (response.role === "viewer") setViewDashboard(true);
+      // Viewers and Reporters cannot deploy, so they start on the Dashboard.
+      if (response.role === "viewer" || response.role === "reporter") setViewDashboard(true);
     }
     fetchData();
   }, []);

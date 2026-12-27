@@ -158,12 +158,26 @@ const listDashboardLabs = async (db = { query }) => {
             l.discipline, l.phase, l.experiment_count, l.live_tag,
             l.hosted_on::text as hosted_on,
             l.first_hosted_on::text as first_hosted_on,
+            l.reported_on::text as reported_on, l.reported_by,
             (select count(*)::int from hostings h where h.lab_id = l.id) as times_hosted
        from labs l
       where l.hosted_on is not null
       order by lower(l.institute), lower(l.lab_name)`
   );
   return rows;
+};
+
+// Sets (or clears, with null) a lab's Reported date. Returns the lab's
+// new value, or null if there is no such hosted lab.
+const setReportedDate = async (repoName, reportedOn, by, db = { query }) => {
+  const { rows } = await db.query(
+    `update labs
+        set reported_on = $2, reported_by = $3, reported_updated_at = now()
+      where lower(repo_name) = lower($1) and hosted_on is not null
+      returning repo_name, reported_on::text as reported_on, reported_by`,
+    [repoName, reportedOn, by]
+  );
+  return rows[0] || null;
 };
 
 // A lab's hostings, newest first.
@@ -192,6 +206,7 @@ module.exports = {
   listHostedLabs,
   listHostingHistory,
   listDashboardLabs,
+  setReportedDate,
   toSearchResult,
   escapeLike,
 };

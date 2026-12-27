@@ -1,7 +1,9 @@
 const { query, getPool } = require("./pool");
 
-const ROLES = ["viewer", "deployer", "admin"];
-const ROLE_RANK = { viewer: 1, deployer: 2, admin: 3 };
+// Reporter is a Viewer who may also edit the Reported date on the Dashboard:
+// it ranks with Viewer, so it never passes a Deployer check.
+const ROLES = ["viewer", "reporter", "deployer", "admin"];
+const ROLE_RANK = { viewer: 1, reporter: 1, deployer: 2, admin: 3 };
 
 const hasRole = (role, needed) => (ROLE_RANK[role] || 0) >= ROLE_RANK[needed];
 

@@ -35,6 +35,14 @@ const tableStyle = {
       fontSize: "16px",
       whiteSpace: "unset",
       textOverflow: "unset",
+      textAlign: "center",
+    },
+  },
+  // Every cell centred, including text that wraps onto several lines.
+  cells: {
+    style: {
+      textAlign: "center",
+      "& div": { textAlign: "center" },
     },
   },
   rows: {

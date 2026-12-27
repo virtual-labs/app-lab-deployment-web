@@ -10,6 +10,7 @@ const {
   listHostedLabs,
   toSearchResult,
   listDashboardLabs,
+  setReportedDate,
 } = require("../db/labs");
 
 const githubRepoUrl = (repoName) =>
@@ -598,9 +599,33 @@ const getDashboard = async (req, res) => {
     liveTag: r.live_tag || "",
     lastUpdated: r.hosted_on,
     firstHosted: r.first_hosted_on || "",
+    reportedOn: r.reported_on || "",
     timesHosted: r.times_hosted,
   }));
   return res.status(StatusCodes.OK).json({ labs });
+};
+
+// Today's date in India, as YYYY-MM-DD.
+const todayInIndia = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
+// Admins and Reporters: set or clear one lab's Reported date.
+const updateReportedDate = async (req, res) => {
+  const repoName = String((req.body && req.body.repoName) || "").trim();
+  if (!repoName || repoName.length > 200) throw new BadRequestError("Say which lab");
+  let value = req.body.reportedOn;
+  if (value === "" || value === undefined) value = null;
+  if (value !== null) {
+    value = String(value);
+    const ok = /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
+      new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+    if (!ok) throw new BadRequestError("Enter the date as YYYY-MM-DD");
+    if (value < "2000-01-01") throw new BadRequestError("The date is too early");
+    if (value > todayInIndia()) throw new BadRequestError("The reported date cannot be in the future");
+  }
+  const saved = await setReportedDate(repoName, value, req.appUser.login);
+  if (!saved) throw new NotFoundError(`No hosted lab with the repository ${repoName}`);
+  return res.status(StatusCodes.OK).json({ repoName: saved.repo_name, reportedOn: saved.reported_on || "" });
 };
 
 const getWorkflowList = async (req, res) => {
@@ -620,6 +645,7 @@ const getWorkflowList = async (req, res) => {
 module.exports = {
   getLabs,
   getDashboard,
+  updateReportedDate,
   getLabDescriptor,
   commitDescriptor,
   addLab,
