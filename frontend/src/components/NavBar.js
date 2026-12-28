@@ -24,6 +24,7 @@ const NavBar = ({
   setViewDashboard,
   viewLabs,
   setViewLabs,
+  filterSlotRef,
   children,
 }) => {
   const { isAdmin, canDeploy } = useCurrentUser();
@@ -338,6 +339,9 @@ const NavBar = ({
                           </button>
                         );
                       })}
+                    {!collapsed && dashboardOpen && (viewDashboard || viewLabs) && !viewExpInfo && (
+                      <div ref={filterSlotRef} className="vl-sidenav-filters" aria-label="Dashboard filters" />
+                    )}
                   </div>
                 );
               }

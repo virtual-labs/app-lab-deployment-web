@@ -40,6 +40,11 @@ function Main() {
   const [viewLabs, setViewLabs] = useState(false);
   // Filters shared by the Dashboard and Labs and Experiments pages.
   const [dashFilters, setDashFilters] = useState(NO_FILTERS);
+  // The dashboard filters show in the left menu: the menu gives this slot,
+  // and DashboardPage draws the filters into it.
+  const [filterSlot, setFilterSlot] = useState(null);
+  // The Summary's open tab, kept while moving between pages.
+  const [summaryTab, setSummaryTab] = useState("fy");
   const openLabsPage = () => {
     setViewDashboard(false);
     setViewLabs(true);
@@ -156,12 +161,21 @@ function Main() {
                 setViewLabs={setViewLabs}
                 viewLabs={viewLabs}
                 viewExpInfo={viewExpInfo}
+                filterSlotRef={setFilterSlot}
               >
             {!viewExpInfo && viewDashboard && (
-              <DashboardPage page="summary" filters={dashFilters} setFilters={setDashFilters} onShowLabs={openLabsPage} />
+              <DashboardPage
+                page="summary"
+                filters={dashFilters}
+                setFilters={setDashFilters}
+                onShowLabs={openLabsPage}
+                filterSlot={filterSlot}
+                summaryTab={summaryTab}
+                setSummaryTab={setSummaryTab}
+              />
             )}
             {!viewExpInfo && !viewDashboard && viewLabs && (
-              <DashboardPage page="labs" filters={dashFilters} setFilters={setDashFilters} />
+              <DashboardPage page="labs" filters={dashFilters} setFilters={setDashFilters} filterSlot={filterSlot} />
             )}
             {!viewExpInfo && !viewDashboard && !viewLabs && viewUsers && <UsersPage />}
             {!viewExpInfo && !viewDashboard && !viewLabs && !viewUsers && viewCreateRepo && <CreateRepoPage />}

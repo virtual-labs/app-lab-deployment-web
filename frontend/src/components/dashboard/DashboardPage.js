@@ -1,4 +1,5 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import axios from "axios";
 import { SEARCH_API } from "../../utils/config_data";
 import { phaseLabel, comparePhases } from "../../utils/phases";
@@ -8,9 +9,12 @@ import DashboardFilters, { NO_FILTERS, filterLabs, hasFilters } from "./Dashboar
 
 // Two pages, for every role, built from the same lab list and the same
 // filters (kept in Main.js, so they carry over between the pages):
-// - Dashboard (page="summary"): totals, a card per phase, the financial year,
-//   institute-wise and domain-wise tables.
+// - Summary (page="summary"): totals, then tabs: financial year, labs by
+//   phase, institute-wise and domain-wise.
 // - Labs and Experiments (page="labs"): the full list of hosted labs.
+// The filters are drawn into the left menu (filterSlot). When the menu has
+// no room for them (collapsed, narrow screen, Dashboard closed), they show
+// at the top of the page instead.
 // The summaries are worked out here from the filtered lab list, so they
 // always agree with it.
 
@@ -44,7 +48,22 @@ const groupBy = (labs, field) => {
   );
 };
 
-function DashboardPage({ page = "summary", filters = NO_FILTERS, setFilters = () => {}, onShowLabs = () => {} }) {
+const SUMMARY_TABS = [
+  { key: "fy", label: "Financial Year wise summary" },
+  { key: "phase", label: "Labs by phase" },
+  { key: "institute", label: "Institute-wise hosted summary" },
+  { key: "domain", label: "Domain-wise hosted summary" },
+];
+
+function DashboardPage({
+  page = "summary",
+  filters = NO_FILTERS,
+  setFilters = () => {},
+  onShowLabs = () => {},
+  filterSlot = null,
+  summaryTab = "fy",
+  setSummaryTab = () => {},
+}) {
   const [labs, setLabs] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
@@ -82,7 +101,7 @@ function DashboardPage({ page = "summary", filters = NO_FILTERS, setFilters = ()
     <div className="flex flex-1 flex-col overflow-auto">
       <div className="flex flex-row flex-wrap items-end gap-4 px-6 pt-5 pb-1">
         <div className="flex-1 min-w-[260px]">
-          <h1 className="page-h">{page === "labs" ? "Labs and Experiments" : "Dashboard"}</h1>
+          <h1 className="page-h">{page === "labs" ? "Labs and Experiments" : "Summary"}</h1>
           <p className="page-sub">
             {page === "labs"
               ? `Every lab hosted on Virtual Labs${labs.length ? ` (${labs.length})` : ""}. Select a lab's experiment count to see its experiments.`
@@ -94,19 +113,20 @@ function DashboardPage({ page = "summary", filters = NO_FILTERS, setFilters = ()
       {error && <div className="vl-message error mx-6 my-3">{error}</div>}
       {loading && <div className="mx-6 my-6 text-gray-500">Loading the labs...</div>}
 
+      {!loading && !error && filterSlot &&
+        createPortal(
+          <DashboardFilters labs={labs} phases={phases} filters={filters} setFilters={setFilters} shown={shownLabs.length} side />,
+          filterSlot
+        )}
       {!loading && !error && (
-        <div className="px-6 pt-4">
+        // Without the menu slot, or on a narrow screen where the menu shows
+        // only icons, the filters stay on the page.
+        <div className={`px-6 pt-4 ${filterSlot ? "dash-filters-narrow" : ""}`}>
           <DashboardFilters labs={labs} phases={phases} filters={filters} setFilters={setFilters} shown={shownLabs.length} />
         </div>
       )}
       {!loading && !error && page === "summary" && (
-        <Summary labs={shownLabs} phases={shownPhases} showLabs={showLabs} />
-      )}
-      {!loading && !error && page === "labs" && (
-        <div className="flex flex-col gap-6 px-6 pt-4">
-          <Totals labs={shownLabs} />
-          <PhaseCards labs={shownLabs} phases={shownPhases} showLabs={(changes) => setFilters((f) => ({ ...f, ...changes }))} />
-        </div>
+        <Summary labs={shownLabs} phases={shownPhases} showLabs={showLabs} tab={summaryTab} setTab={setSummaryTab} />
       )}
       {!loading && !error && page === "labs" && (
         <DashboardLabs
@@ -121,7 +141,7 @@ function DashboardPage({ page = "summary", filters = NO_FILTERS, setFilters = ()
   );
 }
 
-// Totals for the labs shown: on both the Summary and Labs and Experiments.
+// Totals for the labs shown, at the top of the Summary.
 const Totals = ({ labs }) => {
   const totalExperiments = labs.reduce((sum, l) => sum + (l.experiments || 0), 0);
   const institutes = new Set(labs.map((l) => l.institute || "Not set")).size;
@@ -175,33 +195,52 @@ const PhaseCards = ({ labs, phases, showLabs }) => (
   </section>
 );
 
-const Summary = ({ labs, phases, showLabs }) => {
-  const institutes = groupBy(labs, "institute");
-  const domains = groupBy(labs, "domain");
-
+const Summary = ({ labs, phases, showLabs, tab, setTab }) => {
+  const current = SUMMARY_TABS.some((t) => t.key === tab) ? tab : "fy";
   return (
     <div className="flex flex-col gap-6 px-6 pb-10 pt-4">
       <Totals labs={labs} />
-      <PhaseCards labs={labs} phases={phases} showLabs={showLabs} />
 
-      <FinancialYearTable labs={labs} />
+      <div className="summary-tabs" role="tablist" aria-label="Summary">
+        {SUMMARY_TABS.map((t) => (
+          <button
+            key={t.key}
+            role="tab"
+            id={`summary-tab-${t.key}`}
+            aria-selected={current === t.key}
+            aria-controls="summary-panel"
+            className={current === t.key ? "selected" : ""}
+            onClick={() => setTab(t.key)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
-      <GroupTable
-        title="Institute-wise hosted summary"
-        firstColumn="Institute"
-        rows={institutes}
-        phases={phases}
-        totalLabs={labs.length}
-        onPick={(name) => showLabs({ institute: name })}
-      />
-      <GroupTable
-        title="Domain-wise hosted summary"
-        firstColumn="Domain"
-        rows={domains}
-        phases={phases}
-        totalLabs={labs.length}
-        onPick={(name) => showLabs({ domain: name })}
-      />
+      <div id="summary-panel" role="tabpanel" aria-labelledby={`summary-tab-${current}`}>
+        {current === "fy" && <FinancialYearTable labs={labs} />}
+        {current === "phase" && <PhaseCards labs={labs} phases={phases} showLabs={showLabs} />}
+        {current === "institute" && (
+          <GroupTable
+            title="Institute-wise hosted summary"
+            firstColumn="Institute"
+            rows={groupBy(labs, "institute")}
+            phases={phases}
+            totalLabs={labs.length}
+            onPick={(name) => showLabs({ institute: name })}
+          />
+        )}
+        {current === "domain" && (
+          <GroupTable
+            title="Domain-wise hosted summary"
+            firstColumn="Domain"
+            rows={groupBy(labs, "domain")}
+            phases={phases}
+            totalLabs={labs.length}
+            onPick={(name) => showLabs({ domain: name })}
+          />
+        )}
+      </div>
     </div>
   );
 };
