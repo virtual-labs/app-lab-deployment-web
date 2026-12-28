@@ -18,7 +18,7 @@ import DeployTable from "./components/DeployTable";
 import { useDeployLabList } from "./utils/useLabList";
 import { USER_API } from "./utils/config_data";
 import AnalyticsTable from "./components/AnalyticsTable";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import ExperimentTable from "./components/ExperimentTable";
 import UsersPage from "./components/UsersPage";
 import CreateRepoPage from "./components/repos/CreateRepoPage";
@@ -47,6 +47,19 @@ function Main() {
   const [accessError, setAccessError] = useState("");
 
   const { labname } = useParams();
+  const navigate = useNavigate();
+
+  // Back from a lab's experiments to Labs and Experiments, with the filters
+  // still set.
+  const backToLabs = () => {
+    navigate("/dashboard");
+    setShowDeployTab(false);
+    setViewAnalytics(false);
+    setViewUsers(false);
+    setViewCreateRepo(false);
+    setViewDashboard(false);
+    setViewLabs(true);
+  };
 
   const viewExpInfo = labname !== undefined;
 
@@ -172,7 +185,7 @@ function Main() {
                 />
               ))}
             {!viewExpInfo && !viewDashboard && !viewLabs && !viewUsers && !viewCreateRepo && viewAnalytics && <AnalyticsComponent />}
-            {viewExpInfo && <ExperimentTable labName={labname} />}
+            {viewExpInfo && <ExperimentTable labName={labname} onBack={backToLabs} />}
               </NavBar>
           </div>
         </DescriptorTemplateProvider>

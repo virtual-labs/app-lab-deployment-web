@@ -1865,3 +1865,23 @@ table.min-w-full td {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Back link at the top of a lab's experiments */
+.exp-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 10px;
+  border: 1px solid var(--vl-border);
+  border-radius: 8px;
+  background-color: var(--vl-surface);
+  color: var(--vl-navy);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.exp-back:hover {
+  border-color: var(--vl-saffron-border);
+  background-color: var(--vl-saffron-lite);
+}

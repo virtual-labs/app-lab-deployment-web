@@ -7,7 +7,7 @@ import {
   capitalizeFirstLetter,
 } from "../utils/config_data";
 
-function ExperimentTable({ labName }) {
+function ExperimentTable({ labName, onBack }) {
   const [pending, setPending] = React.useState(true);
   const [rows, setRows] = React.useState([]);
   const [columns, setColumns] = React.useState([]);
@@ -61,8 +61,17 @@ function ExperimentTable({ labName }) {
     get();
   }, []);
   return (
-    <>
-      <span className="text-xl p-2">{title}</span>
+    <div className="flex flex-1 flex-col overflow-auto">
+      <div className="flex flex-col gap-2 px-6 pt-4 pb-3">
+        {onBack && (
+          <button type="button" className="exp-back" onClick={onBack}>
+            <span aria-hidden="true">←</span> Back to Labs and Experiments
+          </button>
+        )}
+        <h1 className="page-h">{title}</h1>
+        <p className="page-sub">Experiments deployed in this lab.</p>
+      </div>
+      <div className="px-6 pb-6">
       <DataTable
         columns={columns}
         data={rows}
@@ -72,7 +81,8 @@ function ExperimentTable({ labName }) {
         fixedHeaderScrollHeight="calc(100vh - 190px)"
         pagination
       />
-    </>
+      </div>
+    </div>
   );
 }
 
