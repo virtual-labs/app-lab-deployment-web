@@ -1885,3 +1885,60 @@ table.min-w-full td {
   border-color: var(--vl-saffron-border);
   background-color: var(--vl-saffron-lite);
 }
+
+/* Dashboard in the menu, with Summary and Labs and Experiments under it */
+.vl-sidenav-parent-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vl-sidenav-parent.has-active {
+  color: #ffffff;
+}
+
+.vl-sidenav-caret {
+  display: inline-flex;
+  margin-left: auto;
+  color: rgba(255, 255, 255, 0.6);
+  transform: rotate(-90deg);
+  transition: transform 0.15s ease;
+}
+
+.vl-sidenav-caret.open {
+  transform: rotate(0deg);
+}
+
+/* Sub-items line up under the parent's label, without their own icon, so
+   "Labs and Experiments" fits; the icons show when the menu is collapsed. */
+.vl-sidenav-sub {
+  height: 36px;
+  padding-left: 42px;
+  font-size: 13.5px;
+}
+
+.vl-sidenav-sub .vl-sidenav-icon {
+  display: none;
+}
+
+.vl-sidenav.collapsed .vl-sidenav-sub {
+  height: 42px;
+  padding-left: 0;
+}
+
+.vl-sidenav.collapsed .vl-sidenav-sub .vl-sidenav-icon {
+  display: inline-flex;
+}
+
+@media (max-width: 900px) {
+  .vl-sidenav .vl-sidenav-sub {
+    height: 42px;
+    padding-left: 0;
+  }
+  .vl-sidenav .vl-sidenav-sub .vl-sidenav-icon {
+    display: inline-flex;
+  }
+  .vl-sidenav .vl-sidenav-parent {
+    display: none;
+  }
+}

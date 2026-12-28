@@ -179,17 +179,20 @@ uninstall the App at any time.
 
 ## Dashboard and Labs and Experiments
 
-Two pages for every role, right at the top of the menu, read from the `labs`
-table. Viewers and Reporters start on the Dashboard. Both pages have the same
+Two pages for every role, under **Dashboard** at the top of the menu
+(**Summary** and **Labs and Experiments**; select Dashboard to show or hide
+them), read from the `labs` table. Viewers and Reporters start on the Summary. Both pages have the same
 filters (search, institute, domain, phase), and a filter set on one page
 still applies on the other:
 
-- **Dashboard:** totals, a card per phase, the financial year table, and
+- **Summary:** totals, a card per phase, the financial year table, and
   institute-wise and domain-wise tables with labs, experiments and labs per
   phase, all for the labs that match the filters. Clicking a phase card or a
   row opens Labs and Experiments narrowed to it, on top of the filters
   already set.
-- **Labs and Experiments:** every hosted lab with institute, domain, phase,
+- **Labs and Experiments:** the same totals (labs hosted, experiments,
+  institutes, domains, last hosting) and Labs by phase cards (a card narrows
+  the list to that phase), then every hosted lab with institute, domain, phase,
   number of experiments (links to the lab's experiment list; the menu keeps
   this page highlighted there), first hosted, last update, **Reported date**
   and version, with a CSV download of what is shown.

@@ -103,6 +103,12 @@ function DashboardPage({ page = "summary", filters = NO_FILTERS, setFilters = ()
         <Summary labs={shownLabs} phases={shownPhases} showLabs={showLabs} />
       )}
       {!loading && !error && page === "labs" && (
+        <div className="flex flex-col gap-6 px-6 pt-4">
+          <Totals labs={shownLabs} />
+          <PhaseCards labs={shownLabs} phases={shownPhases} showLabs={(changes) => setFilters((f) => ({ ...f, ...changes }))} />
+        </div>
+      )}
+      {!loading && !error && page === "labs" && (
         <DashboardLabs
           labs={labs}
           rows={shownLabs}
@@ -115,23 +121,27 @@ function DashboardPage({ page = "summary", filters = NO_FILTERS, setFilters = ()
   );
 }
 
-const Summary = ({ labs, phases, showLabs }) => {
+// Totals for the labs shown: on both the Summary and Labs and Experiments.
+const Totals = ({ labs }) => {
   const totalExperiments = labs.reduce((sum, l) => sum + (l.experiments || 0), 0);
-  const institutes = groupBy(labs, "institute");
-  const domains = groupBy(labs, "domain");
+  const institutes = new Set(labs.map((l) => l.institute || "Not set")).size;
+  const domains = new Set(labs.map((l) => l.domain || "Not set")).size;
   const lastUpdated = labs.reduce((max, l) => (l.lastUpdated > max ? l.lastUpdated : max), "");
-
   return (
-    <div className="flex flex-col gap-6 px-6 pb-10 pt-4">
-      <section className="dash-tiles" aria-label="Totals">
-        <StatTile label="Labs hosted" value={number(labs.length)} />
-        <StatTile label="Experiments" value={number(totalExperiments)} />
-        <StatTile label="Institutes" value={institutes.length} />
-        <StatTile label="Domains" value={domains.length} />
-        <StatTile label="Last hosting" value={formatDate(lastUpdated)} small />
-      </section>
+    <section className="dash-tiles" aria-label="Totals">
+      <StatTile label="Labs hosted" value={number(labs.length)} />
+      <StatTile label="Experiments" value={number(totalExperiments)} />
+      <StatTile label="Institutes" value={institutes} />
+      <StatTile label="Domains" value={domains} />
+      <StatTile label="Last hosting" value={formatDate(lastUpdated)} small />
+    </section>
+  );
+};
 
-      <section className="vl-section">
+// A card per phase for the labs shown; selecting one narrows the lab list to
+// that phase.
+const PhaseCards = ({ labs, phases, showLabs }) => (
+  <section className="vl-section">
         <div className="vl-section-head">
           <h2 className="vl-section-title">Labs by phase</h2>
           <span className="vl-section-note">New phases appear here automatically</span>
@@ -162,7 +172,17 @@ const Summary = ({ labs, phases, showLabs }) => {
           })}
         </div>
         </div>
-      </section>
+  </section>
+);
+
+const Summary = ({ labs, phases, showLabs }) => {
+  const institutes = groupBy(labs, "institute");
+  const domains = groupBy(labs, "domain");
+
+  return (
+    <div className="flex flex-col gap-6 px-6 pb-10 pt-4">
+      <Totals labs={labs} />
+      <PhaseCards labs={labs} phases={phases} showLabs={showLabs} />
 
       <FinancialYearTable labs={labs} />
 

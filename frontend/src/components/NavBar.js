@@ -179,8 +179,15 @@ const NavBar = ({
   });
 
   const pages = [
-    { key: "dashboard", label: "Dashboard", icon: <DashboardIcon /> },
-    { key: "labs", label: "Labs and Experiments", icon: <LabsIcon /> },
+    {
+      key: "dashboard-group",
+      label: "Dashboard",
+      icon: <DashboardIcon />,
+      children: [
+        { key: "dashboard", label: "Summary", icon: <SummaryIcon /> },
+        { key: "labs", label: "Labs and Experiments", icon: <LabsIcon /> },
+      ],
+    },
     { key: "search", label: "Lab Search", icon: <SearchIcon /> },
     canDeploy && {
       key: "deploy",
@@ -192,6 +199,9 @@ const NavBar = ({
     isAdmin && { key: "create-repo", label: "Create Repo", icon: <RepoIcon />, group: "Admin" },
     isAdmin && { key: "users", label: "Users", icon: <UsersIcon />, group: "Admin" },
   ].filter(Boolean);
+
+  // The Dashboard item opens to show Summary and Labs and Experiments.
+  const [dashboardOpen, setDashboardOpen] = React.useState(true);
 
   const [collapsed, setCollapsed] = React.useState(() => {
     try {
@@ -287,6 +297,50 @@ const NavBar = ({
         >
           <div className="vl-sidenav-items">
             {pages.map((p, i) => {
+              if (p.children) {
+                const childActive = p.children.some((c) => c.key === currentPage);
+                return (
+                  <div key={p.key} className="vl-sidenav-parent-wrap">
+                    {!collapsed && (
+                      <button
+                        className={`vl-sidenav-item vl-sidenav-parent ${childActive ? "has-active" : ""}`}
+                        aria-expanded={dashboardOpen}
+                        onClick={() => setDashboardOpen((o) => !o)}
+                      >
+                        <span className="vl-sidenav-icon">{p.icon}</span>
+                        <span className="vl-sidenav-label">{p.label}</span>
+                        <span className={`vl-sidenav-caret ${dashboardOpen ? "open" : ""}`} aria-hidden="true">
+                          <CaretIcon />
+                        </span>
+                      </button>
+                    )}
+                    {(collapsed || dashboardOpen) &&
+                      p.children.map((c) => {
+                        const active = c.key === currentPage;
+                        const locked = isDeploying && !active;
+                        return (
+                          <button
+                            key={c.key}
+                            className={`vl-sidenav-item vl-sidenav-sub ${active ? "on" : ""}`}
+                            aria-current={active ? "page" : undefined}
+                            disabled={locked}
+                            title={
+                              locked
+                                ? "A deployment is running: other pages open when it finishes"
+                                : collapsed
+                                ? `${p.label}: ${c.label}`
+                                : undefined
+                            }
+                            onClick={() => goTo(c.key)}
+                          >
+                            <span className="vl-sidenav-icon">{c.icon}</span>
+                            <span className="vl-sidenav-label">{c.label}</span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                );
+              }
               const active = p.key === currentPage;
               const locked = isDeploying && !active;
               return (
@@ -431,6 +485,18 @@ const RepoIcon = () => (
     <path d="M5 20.5A2.5 2.5 0 0 0 7.5 23H19v-5" />
     <path d="M12 7v6M9 10h6" />
   </Icon>
+);
+
+const SummaryIcon = () => (
+  <Icon>
+    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+  </Icon>
+);
+
+const CaretIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M6 9l6 6 6-6" />
+  </svg>
 );
 
 const LabsIcon = () => (
