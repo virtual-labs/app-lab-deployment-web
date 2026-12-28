@@ -197,7 +197,7 @@ const NavBar = ({
       count: deployLabList.length,
     },
     { key: "hosting", label: "Hosting Info", icon: <ServerIcon /> },
-    isAdmin && { key: "create-repo", label: "Create Repo", icon: <RepoIcon />, group: "Admin" },
+    isAdmin && { key: "create-repo", label: "Create Repo", icon: <RepoIcon /> },
     isAdmin && { key: "users", label: "Users", icon: <UsersIcon />, group: "Admin" },
   ].filter(Boolean);
 
