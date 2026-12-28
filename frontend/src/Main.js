@@ -23,6 +23,7 @@ import ExperimentTable from "./components/ExperimentTable";
 import UsersPage from "./components/UsersPage";
 import CreateRepoPage from "./components/repos/CreateRepoPage";
 import DashboardPage from "./components/dashboard/DashboardPage";
+import { NO_FILTERS } from "./components/dashboard/DashboardFilters";
 import { CurrentUserProvider } from "./utils/useCurrentUser";
 
 function Main() {
@@ -36,6 +37,13 @@ function Main() {
   const [viewUsers, setViewUsers] = useState(false);
   const [viewCreateRepo, setViewCreateRepo] = useState(false);
   const [viewDashboard, setViewDashboard] = useState(false);
+  const [viewLabs, setViewLabs] = useState(false);
+  // Filters shared by the Dashboard and Labs and Experiments pages.
+  const [dashFilters, setDashFilters] = useState(NO_FILTERS);
+  const openLabsPage = () => {
+    setViewDashboard(false);
+    setViewLabs(true);
+  };
   const [accessError, setAccessError] = useState("");
 
   const { labname } = useParams();
@@ -132,13 +140,21 @@ function Main() {
                 viewCreateRepo={viewCreateRepo}
                 setViewDashboard={setViewDashboard}
                 viewDashboard={viewDashboard}
+                setViewLabs={setViewLabs}
+                viewLabs={viewLabs}
                 viewExpInfo={viewExpInfo}
               >
-            {!viewExpInfo && viewDashboard && <DashboardPage />}
-            {!viewExpInfo && !viewDashboard && viewUsers && <UsersPage />}
-            {!viewExpInfo && !viewDashboard && !viewUsers && viewCreateRepo && <CreateRepoPage />}
+            {!viewExpInfo && viewDashboard && (
+              <DashboardPage page="summary" filters={dashFilters} setFilters={setDashFilters} onShowLabs={openLabsPage} />
+            )}
+            {!viewExpInfo && !viewDashboard && viewLabs && (
+              <DashboardPage page="labs" filters={dashFilters} setFilters={setDashFilters} />
+            )}
+            {!viewExpInfo && !viewDashboard && !viewLabs && viewUsers && <UsersPage />}
+            {!viewExpInfo && !viewDashboard && !viewLabs && !viewUsers && viewCreateRepo && <CreateRepoPage />}
             {!viewExpInfo &&
               !viewDashboard &&
+              !viewLabs &&
               !viewAnalytics &&
               !viewUsers &&
               !viewCreateRepo &&
@@ -155,7 +171,7 @@ function Main() {
                   }}
                 />
               ))}
-            {!viewExpInfo && !viewDashboard && !viewUsers && !viewCreateRepo && viewAnalytics && <AnalyticsComponent />}
+            {!viewExpInfo && !viewDashboard && !viewLabs && !viewUsers && !viewCreateRepo && viewAnalytics && <AnalyticsComponent />}
             {viewExpInfo && <ExperimentTable labName={labname} />}
               </NavBar>
           </div>

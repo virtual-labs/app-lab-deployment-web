@@ -22,6 +22,8 @@ const NavBar = ({
   setViewCreateRepo,
   viewDashboard,
   setViewDashboard,
+  viewLabs,
+  setViewLabs,
   children,
 }) => {
   const { isAdmin, canDeploy } = useCurrentUser();
@@ -178,6 +180,7 @@ const NavBar = ({
 
   const pages = [
     { key: "dashboard", label: "Dashboard", icon: <DashboardIcon /> },
+    { key: "labs", label: "Labs and Experiments", icon: <LabsIcon /> },
     { key: "search", label: "Lab Search", icon: <SearchIcon /> },
     canDeploy && {
       key: "deploy",
@@ -208,10 +211,13 @@ const NavBar = ({
     });
   };
 
+  // A lab's experiments are opened from Labs and Experiments.
   const currentPage = viewExpInfo
-    ? "experiments"
+    ? "labs"
     : viewDashboard
     ? "dashboard"
+    : viewLabs
+    ? "labs"
     : viewUsers
     ? "users"
     : viewCreateRepo
@@ -230,6 +236,7 @@ const NavBar = ({
     setViewUsers(key === "users");
     setViewCreateRepo(key === "create-repo");
     setViewDashboard(key === "dashboard");
+    setViewLabs(key === "labs");
   };
 
   const logout = () => {
@@ -423,6 +430,14 @@ const RepoIcon = () => (
     <path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v16H7.5A2.5 2.5 0 0 0 5 20.5z" />
     <path d="M5 20.5A2.5 2.5 0 0 0 7.5 23H19v-5" />
     <path d="M12 7v6M9 10h6" />
+  </Icon>
+);
+
+const LabsIcon = () => (
+  <Icon>
+    <path d="M9 3h6" />
+    <path d="M10 3v6l-5.5 9.5A1.5 1.5 0 0 0 5.8 21h12.4a1.5 1.5 0 0 0 1.3-2.5L14 9V3" />
+    <path d="M7.5 15h9" />
   </Icon>
 );
 

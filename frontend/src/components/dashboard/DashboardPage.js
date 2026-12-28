@@ -6,11 +6,13 @@ import { fyStart, fyLabel, fyShort, currentFyStart } from "../../utils/financial
 import DashboardLabs from "./DashboardLabs";
 import DashboardFilters, { NO_FILTERS, filterLabs, hasFilters } from "./DashboardFilters";
 
-// Dashboard of everything hosted on Virtual Labs, for every role.
-// Summary: totals, a card per phase, and institute-wise and domain-wise
-// tables. All labs: the full list. Both tabs share the same filters, and the
-// summaries are worked out here from the filtered lab list, so they always
-// agree with it.
+// Two pages, for every role, built from the same lab list and the same
+// filters (kept in Main.js, so they carry over between the pages):
+// - Dashboard (page="summary"): totals, a card per phase, the financial year,
+//   institute-wise and domain-wise tables.
+// - Labs and Experiments (page="labs"): the full list of hosted labs.
+// The summaries are worked out here from the filtered lab list, so they
+// always agree with it.
 
 const formatDate = (iso) => {
   if (!iso) return "";
@@ -42,18 +44,10 @@ const groupBy = (labs, field) => {
   );
 };
 
-function DashboardPage() {
+function DashboardPage({ page = "summary", filters = NO_FILTERS, setFilters = () => {}, onShowLabs = () => {} }) {
   const [labs, setLabs] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
-  const [tab, setTab] = React.useState("summary");
-  const [filters, setFilters] = React.useState(NO_FILTERS);
-  const scrollRef = React.useRef(null);
-
-  // Each tab starts at the top, wherever the previous one was scrolled to.
-  React.useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
-  }, [tab]);
 
   React.useEffect(() => {
     axios
@@ -73,11 +67,11 @@ function DashboardPage() {
     [shownLabs]
   );
 
-  // Open the lab list narrowed to one institute, domain or phase, on top of
-  // the filters already set.
+  // Open Labs and Experiments narrowed to one institute, domain or phase, on
+  // top of the filters already set.
   const showLabs = (changes) => {
     setFilters((f) => ({ ...f, ...changes }));
-    setTab("labs");
+    onShowLabs();
   };
 
   // After a Reported date is saved, show it without reloading the page.
@@ -85,44 +79,30 @@ function DashboardPage() {
     setLabs((all) => all.map((l) => (l.repoName === repoName ? { ...l, ...changes } : l)));
 
   return (
-    <div className="flex flex-1 flex-col overflow-auto" ref={scrollRef}>
+    <div className="flex flex-1 flex-col overflow-auto">
       <div className="flex flex-row flex-wrap items-end gap-4 px-6 pt-5 pb-1">
         <div className="flex-1 min-w-[260px]">
-          <h1 className="page-h">Dashboard</h1>
+          <h1 className="page-h">{page === "labs" ? "Labs and Experiments" : "Dashboard"}</h1>
           <p className="page-sub">
-            Labs and experiments hosted on Virtual Labs. Select a phase card or a row to see its labs.
+            {page === "labs"
+              ? `Every lab hosted on Virtual Labs${labs.length ? ` (${labs.length})` : ""}. Select a lab's experiment count to see its experiments.`
+              : "Labs and experiments hosted on Virtual Labs. Select a phase card or a row to see its labs."}
           </p>
-        </div>
-        <div className="dash-tabs" role="tablist">
-          {[
-            ["summary", "Summary"],
-            ["labs", `All labs (${labs.length})`],
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              role="tab"
-              aria-selected={tab === key}
-              className={tab === key ? "selected" : ""}
-              onClick={() => setTab(key)}
-            >
-              {label}
-            </button>
-          ))}
         </div>
       </div>
 
       {error && <div className="vl-message error mx-6 my-3">{error}</div>}
-      {loading && <div className="mx-6 my-6 text-gray-500">Loading the dashboard...</div>}
+      {loading && <div className="mx-6 my-6 text-gray-500">Loading the labs...</div>}
 
       {!loading && !error && (
         <div className="px-6 pt-4">
           <DashboardFilters labs={labs} phases={phases} filters={filters} setFilters={setFilters} shown={shownLabs.length} />
         </div>
       )}
-      {!loading && !error && tab === "summary" && (
+      {!loading && !error && page === "summary" && (
         <Summary labs={shownLabs} phases={shownPhases} showLabs={showLabs} />
       )}
-      {!loading && !error && tab === "labs" && (
+      {!loading && !error && page === "labs" && (
         <DashboardLabs
           labs={labs}
           rows={shownLabs}

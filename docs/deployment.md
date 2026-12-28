@@ -58,7 +58,7 @@ managed on the **Users** page (admins only, in the page menu). The first admin,
 | Role | Can |
 | --- | --- |
 | Viewer | search labs, read descriptors, see Hosting Info and experiments |
-| Reporter | everything a Viewer can, plus edit the **Reported date** on the Dashboard's All labs tab |
+| Reporter | everything a Viewer can, plus edit the **Reported date** on the Labs and Experiments page |
 | Deployer | everything a Viewer can, plus add labs, edit descriptors, deploy and revert |
 | Admin | everything a Deployer can, plus edit the Reported date, create repositories, add users, change roles, turn access off |
 
@@ -177,19 +177,22 @@ put it in Vercel. What the App did is in the organization's **Settings >
 Audit log** (filter by the App's name). An org owner can also suspend or
 uninstall the App at any time.
 
-## Dashboard
+## Dashboard and Labs and Experiments
 
-The **Dashboard** page (every role; Viewers and Reporters start on it) shows
-what is hosted on Virtual Labs, read from the `labs` table. The filters at the
-top (search, institute, domain, phase) apply to both tabs:
+Two pages for every role, right at the top of the menu, read from the `labs`
+table. Viewers and Reporters start on the Dashboard. Both pages have the same
+filters (search, institute, domain, phase), and a filter set on one page
+still applies on the other:
 
-- **Summary:** totals, a card per phase, and institute-wise and domain-wise
-  tables with labs, experiments and labs per phase, all for the labs that
-  match the filters. Clicking a phase card or a row opens the lab list
-  narrowed to it, on top of the filters already set.
-- **All labs:** every hosted lab with institute, domain, phase, number of
-  experiments (links to the lab's experiment list), first hosted, last update,
-  **Reported date** and version, with a CSV download of what is shown.
+- **Dashboard:** totals, a card per phase, the financial year table, and
+  institute-wise and domain-wise tables with labs, experiments and labs per
+  phase, all for the labs that match the filters. Clicking a phase card or a
+  row opens Labs and Experiments narrowed to it, on top of the filters
+  already set.
+- **Labs and Experiments:** every hosted lab with institute, domain, phase,
+  number of experiments (links to the lab's experiment list; the menu keeps
+  this page highlighted there), first hosted, last update, **Reported date**
+  and version, with a CSV download of what is shown.
 - **Reported date** (`labs.reported_on`): one date per lab. Admins and
   Reporters can set or clear it with the pencil in its cell; it cannot be in
   the future. Who changed it last and when is kept (`reported_by`,
