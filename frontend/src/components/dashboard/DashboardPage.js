@@ -76,10 +76,6 @@ function DashboardPage({
       .finally(() => setLoading(false));
   }, []);
 
-  const phases = React.useMemo(
-    () => [...new Set(labs.map((l) => l.phase))].sort(comparePhases),
-    [labs]
-  );
   const shownLabs = React.useMemo(() => filterLabs(labs, filters), [labs, filters]);
   const shownPhases = React.useMemo(
     () => [...new Set(shownLabs.map((l) => l.phase))].sort(comparePhases),
@@ -88,8 +84,10 @@ function DashboardPage({
 
   // Open Labs and Experiments narrowed to one institute, domain or phase, on
   // top of the filters already set.
+  // Each change is one value; it becomes the only ticked box of its filter.
   const showLabs = (changes) => {
-    setFilters((f) => ({ ...f, ...changes }));
+    const ticked = Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, [String(v ?? "")]]));
+    setFilters((f) => ({ ...f, ...ticked }));
     onShowLabs();
   };
 
@@ -115,14 +113,14 @@ function DashboardPage({
 
       {!loading && !error && filterSlot &&
         createPortal(
-          <DashboardFilters labs={labs} phases={phases} filters={filters} setFilters={setFilters} shown={shownLabs.length} side />,
+          <DashboardFilters labs={labs} filters={filters} setFilters={setFilters} shown={shownLabs.length} side />,
           filterSlot
         )}
       {!loading && !error && (
         // Without the menu slot, or on a narrow screen where the menu shows
         // only icons, the filters stay on the page.
         <div className={`px-6 pt-4 ${filterSlot ? "dash-filters-narrow" : ""}`}>
-          <DashboardFilters labs={labs} phases={phases} filters={filters} setFilters={setFilters} shown={shownLabs.length} />
+          <DashboardFilters labs={labs} filters={filters} setFilters={setFilters} shown={shownLabs.length} />
         </div>
       )}
       {!loading && !error && page === "summary" && (
