@@ -499,7 +499,7 @@ The menu, in order:
 | Admin | Users | admin |
 
 Selecting a group opens its first page; a group's pages show while one of
-them is open (the Dashboard's always). The Hosting pages have a Deploy queue
+them is open. The Hosting pages have a Deploy queue
 button in the top bar; the queue page has the Deploy button.
 
 | File | What it is |

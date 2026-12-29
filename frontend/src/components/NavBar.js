@@ -163,7 +163,7 @@ const NavBar = ({ page, setPage, userInfo, viewExpInfo, filterSlotRef, publicVie
   });
 
   // The left menu. A group opens its first page when selected, and shows its
-  // pages while one of them is open (the Dashboard always shows its pages).
+  // pages while one of them is open.
   const pages = [
     {
       key: "dashboard-group",
@@ -307,10 +307,9 @@ const NavBar = ({ page, setPage, userInfo, viewExpInfo, filterSlotRef, publicVie
                 const childActive = p.children.some((c) => c.key === currentPage);
                 return (
                   <div key={p.key} className="vl-sidenav-parent-wrap">
-                    {/* A group opens its first page. The Dashboard's pages (and
-                        the filters) always show; another group's pages show
-                        while one of them is open. Collapsed, every page shows
-                        as an icon. */}
+                    {/* A group opens its first page, and its pages show while
+                        one of them is open (the Dashboard's filters with them).
+                        Collapsed, every page shows as an icon. */}
                     {!collapsed && (
                       <button
                         className={`vl-sidenav-item vl-sidenav-parent ${childActive ? "has-active" : ""}`}
@@ -322,7 +321,7 @@ const NavBar = ({ page, setPage, userInfo, viewExpInfo, filterSlotRef, publicVie
                         <span className="vl-sidenav-label">{p.label}</span>
                       </button>
                     )}
-                    {(collapsed || p.key === "dashboard-group" || childActive) &&
+                    {(collapsed || childActive) &&
                       p.children.map((c) => {
                         const active = c.key === currentPage;
                         const locked = isDeploying && !active;

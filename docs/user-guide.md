@@ -91,7 +91,7 @@ allows.
 - **Admin** section (Admins only): **Users**
 
 Selecting a group opens its first page, and its pages show under it while you
-are in it. The Dashboard's pages always show.
+are in it.
 
 **Collapse menu** at the bottom of the menu shrinks it to icons, which leaves
 more room for wide tables. Hover over an icon to see its name. On a narrow
