@@ -36,7 +36,8 @@ router.route("/status").post(deployer, statusLab);
 router.route("/add_analytics").post(deployer, addAnalytics);
 router.route("/create_tag").post(deployer, createTag);
 router.route("/get_latest_tag").get(getLatestTag);
-router.route("/get_deployed_lab_list").get(getDeployedLabList);
+// Hosting history: a report for Admins only.
+router.route("/get_deployed_lab_list").get(requireRole("admin"), getDeployedLabList);
 router.route("/revert_tag").post(deployer, revertTag);
 router.route("/get_deployed_labs").get(getDeployedLabs);
 router.route("/get_workflow_list").get(getWorkflowList);

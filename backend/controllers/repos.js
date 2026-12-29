@@ -94,6 +94,7 @@ const getStatus = async (req, res) => {
     missing,
     owner: process.env.GITHUB_OWNER || null,
     experimentTemplate: EXPERIMENT_TEMPLATE(),
+    labTemplate: process.env.LAB_TEMPLATE_REPO || "ph3-lab-template",
     branches: ["main", ...EXTRA_BRANCHES],
     limits: { perPersonPerHour: PER_PERSON_PER_HOUR, everyonePerHour: EVERYONE_PER_HOUR, perList: MAX_LIST },
   });

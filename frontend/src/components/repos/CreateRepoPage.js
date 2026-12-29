@@ -79,67 +79,66 @@ const splitHandles = (text) =>
     .map((h) => h.trim().replace(/^@/, ""))
     .filter(Boolean);
 
-function CreateRepoPage() {
-  const [kind, setKind] = React.useState("experiment");
+// One page, three views:
+// - mode "experiment": Onboarding > Experiment repositories
+// - mode "lab": Onboarding > Lab repository
+// - mode "history": Reports > Repositories created (every request, with
+//   GitHub Pages set-up for new experiment repositories)
+const PAGE_TEXT = {
+  experiment: {
+    title: "Experiment repositories",
+    sub: (s) =>
+      `New experiment repositories in the ${s?.owner || "virtual-labs"} GitHub organization, from ${
+        s?.experimentTemplate || "ph3-exp-template"
+      }, for a forum request.`,
+  },
+  lab: {
+    title: "Lab repository",
+    sub: (s) =>
+      `A lab repository in the ${s?.owner || "virtual-labs"} GitHub organization, from ${
+        s?.labTemplate || "ph3-lab-template"
+      }, with its lab-descriptor.json built from the hosting request.`,
+  },
+};
+
+function CreateRepoPage({ mode = "experiment", onOpenHistory }) {
+  if (mode === "history") return <RepositoriesCreated />;
+  return <OnboardingForm kind={mode === "lab" ? "lab" : "experiment"} onOpenHistory={onOpenHistory} />;
+}
+
+function OnboardingForm({ kind, onOpenHistory }) {
   const [status, setStatus] = React.useState(null);
   const [options, setOptions] = React.useState({ institutes: [] });
-  const [history, setHistory] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState("");
-
-  const loadHistory = React.useCallback(async () => {
-    const response = await axios.get(`${REPOS_API}/requests`);
-    setHistory(response.data.requests || []);
-  }, []);
+  const [created, setCreated] = React.useState(false);
 
   React.useEffect(() => {
     (async () => {
       try {
-        const [s, o] = await Promise.all([
-          axios.get(`${REPOS_API}/status`),
-          axios.get(`${REPOS_API}/options`),
-        ]);
-        setStatus(s.data);
+        const [st, o] = await Promise.all([axios.get(`${REPOS_API}/status`), axios.get(`${REPOS_API}/options`)]);
+        setStatus(st.data);
         setOptions(o.data);
-        await loadHistory();
       } catch (error) {
         setLoadError(errorText(error));
       } finally {
         setLoading(false);
       }
     })();
-  }, [loadHistory]);
+  }, []);
 
+  // The forms report each creation; the full record is in Reports.
+  const onCreated = React.useCallback(async () => {
+    setCreated(true);
+  }, []);
+
+  const text = PAGE_TEXT[kind];
   return (
     <div className="flex flex-1 flex-col overflow-auto">
-      <div className="flex flex-col gap-5 px-6 pt-5">
+      <div className="flex flex-col gap-5 px-6 pt-5 pb-10">
         <div>
-          <h1 className="page-h">Create Repo</h1>
-          <p className="page-sub">
-            New repositories in the {status?.owner || "virtual-labs"} GitHub organization, made from the
-            Virtual Labs templates.
-          </p>
-        </div>
-
-        <div className="repo-kinds" role="tablist" aria-label="Kind of repository">
-          <button
-            role="tab"
-            aria-selected={kind === "experiment"}
-            className={`repo-kind ${kind === "experiment" ? "on" : ""}`}
-            onClick={() => setKind("experiment")}
-          >
-            <span className="repo-kind-title">Experiment repository</span>
-            <span className="repo-kind-sub">One experiment, from {status?.experimentTemplate || "ph3-exp-template"}</span>
-          </button>
-          <button
-            role="tab"
-            aria-selected={kind === "lab"}
-            className={`repo-kind ${kind === "lab" ? "on" : ""}`}
-            onClick={() => setKind("lab")}
-          >
-            <span className="repo-kind-title">Lab repository</span>
-            <span className="repo-kind-sub">A whole lab from a hosting request, with its lab-descriptor.json</span>
-          </button>
+          <h1 className="page-h">{text.title}</h1>
+          <p className="page-sub">{text.sub(status)}</p>
         </div>
 
         {loadError && (
@@ -156,17 +155,54 @@ function CreateRepoPage() {
           </div>
         )}
 
-        {kind === "experiment" && !loading && (
-          <ExperimentForm
-            status={status}
-            options={options}
-            onCreated={loadHistory}
-          />
+        {kind === "experiment" && !loading && <ExperimentForm status={status} options={options} onCreated={onCreated} />}
+        {kind === "lab" && !loading && <LabRepoForm status={status} onCreated={onCreated} />}
+
+        {(created || kind === "experiment") && (
+          <p className="repo-hint">
+            {kind === "experiment"
+              ? "Every repository created, and GitHub Pages for the ones still waiting, are in "
+              : "Every repository created is listed in "}
+            <button type="button" className="table-link" onClick={onOpenHistory}>
+              Reports › Repositories created
+            </button>
+            .
+          </p>
         )}
-
-        {kind === "lab" && !loading && <LabRepoForm status={status} onCreated={loadHistory} />}
       </div>
+    </div>
+  );
+}
 
+function RepositoriesCreated() {
+  const [history, setHistory] = React.useState([]);
+  const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState("");
+
+  const loadHistory = React.useCallback(async () => {
+    const response = await axios.get(`${REPOS_API}/requests`);
+    setHistory(response.data.requests || []);
+  }, []);
+
+  React.useEffect(() => {
+    loadHistory()
+      .catch((error) => setLoadError(errorText(error)))
+      .finally(() => setLoading(false));
+  }, [loadHistory]);
+
+  return (
+    <div className="flex flex-1 flex-col overflow-auto">
+      <div className="flex flex-col gap-2 px-6 pt-5">
+        <h1 className="page-h">Repositories created</h1>
+        <p className="page-sub">
+          Every experiment and lab repository requested from this app, newest first, including failed attempts.
+        </p>
+        {loadError && (
+          <div role="status" className="vl-message error">
+            {loadError}
+          </div>
+        )}
+      </div>
       <History requests={history} loading={loading} onChanged={loadHistory} />
     </div>
   );

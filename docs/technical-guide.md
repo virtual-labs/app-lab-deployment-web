@@ -23,7 +23,7 @@ setup of Vercel, Supabase and the GitHub App is in
 5. [Database](#5-database)
 6. [API reference](#6-api-reference)
 7. [Deploying a lab: how it works](#7-deploying-a-lab-how-it-works)
-8. [Create Repo: how it works](#8-create-repo-how-it-works)
+8. [Onboarding (Create Repo): how it works](#8-onboarding-create-repo-how-it-works)
 9. [Dashboard: how the figures are worked out](#9-dashboard-how-the-figures-are-worked-out)
 10. [Frontend structure](#10-frontend-structure)
 11. [Configuration](#11-configuration)
@@ -113,7 +113,7 @@ frontend/
   src/components/         pages and widgets (see section 10)
   src/utils/              config, current user, lists, financial year, phases
   src/css/theme.css       app styles and palette variables
-config/workflow.cfg       deployment workflow names → labels shown in Deploy List
+config/workflow.cfg       deployment workflow names → labels shown in the deploy queue
 scripts/vercel-build.sh   build: migrations (production), then React build
 ops/backup/               nightly encrypted database backup workflow (run from a private repo)
 .github/workflows/        CI (tests) and a manual Vercel deploy fallback
@@ -180,7 +180,7 @@ Every `/api/*` route runs `authenticate` first:
 | viewer | 1 | read-only |
 | reporter | 1 | viewer, plus edit the Reported date |
 | deployer | 2 | edit descriptors, add labs, deploy, revert, tag |
-| admin | 3 | everything, plus Create Repo and Users |
+| admin | 3 | everything, plus Onboarding, Reports and Users |
 
 - `requireRole(min)` allows any role whose rank is at least `min`'s.
 - `requireAnyRole(...roles)` allows only the roles listed. The Reported
@@ -269,7 +269,7 @@ HTTP status.
 
 | Method | Path | Role | Purpose |
 |---|---|---|---|
-| GET | `/` | any | labs for Lab Search |
+| GET | `/` | any | lab search (Update a hosted lab) |
 | GET | `/dashboard` | any | all labs with the fields the dashboard needs |
 | PATCH | `/dashboard/reported-date` | admin, reporter | set or clear a lab's Reported date |
 | GET | `/get_descriptor` | any | a lab's `lab-descriptor.json` (optionally its URL) |
@@ -282,7 +282,7 @@ HTTP status.
 | GET | `/get_latest_tag` | any | latest and previous tags of a repository |
 | POST | `/revert_tag` | deployer+ | force-move the default branch to a tag's commit |
 | POST | `/add_analytics` | deployer+ | record a hosting (`hostings`) and update `labs` |
-| GET | `/get_deployed_lab_list` | any | Hosting Info rows |
+| GET | `/get_deployed_lab_list` | admin | Reports › Hosting history rows |
 | GET | `/get_deployed_labs` | any | experiments with `deploy: true` in a lab's descriptor |
 
 ### `/api/admin` (admin)
@@ -298,10 +298,10 @@ HTTP status.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/status` | whether the GitHub App settings are present (lists missing names, never values) |
+| GET | `/status` | whether the GitHub App settings are present (lists missing names, never values), and the template names |
 | GET | `/options` | institutes (code, name, repository ending) for the form |
 | GET | `/limits` | hourly limits left for the user and in total |
-| GET | `/requests` | Create Repo history |
+| GET | `/requests` | Reports › Repositories created |
 | GET | `/developers/:login` | check that a GitHub handle exists |
 | POST | `/experiments/check` | check an experiment list (names, repeats, taken names) |
 | POST | `/experiments` | create one experiment repository |
@@ -313,13 +313,13 @@ HTTP status.
 
 ## 7. Deploying a lab: how it works
 
-The Deploy List runs entirely from the browser (`components/NavBar.js` →
+The deploy queue runs entirely from the browser (`components/NavBar.js` →
 `deployLabs`, `getStatus`), calling the `/api/lab` endpoints with the user's
 token.
 
 ```mermaid
 sequenceDiagram
-  participant UI as Deploy List
+  participant UI as Deploy queue
   participant API as /api/lab
   participant GH as GitHub
   UI->>API: (revert only) POST /revert_tag {prevTag}
@@ -348,11 +348,16 @@ sequenceDiagram
   - adds a `hostings` row
   - updates the lab's live and previous tags and hosting fields
   - sets `first_hosted_on` the first time a lab is ever hosted
-- **Descriptor validation** in Lab Search uses `ajv` with the official lab
+- **Descriptor validation** in Update a hosted lab uses `ajv` with the official lab
   descriptor schema from the `ph3-lab-mgmt` repository.
 - While any lab is in progress, the menu locks other pages (`isDeploying`).
 
-## 8. Create Repo: how it works
+## 8. Onboarding (Create Repo): how it works
+
+The Onboarding pages create repositories; every request is listed in
+Reports › Repositories created, where GitHub Pages is also switched on for
+new experiment repositories. On the server, these are still the
+`/api/repos` routes ("Create Repo" in the code).
 
 Admins only. All GitHub calls go through `github/repo-ops.js` and use the
 **GitHub App**, never the user's token.
@@ -462,8 +467,8 @@ of it.
   `DashboardPage` draws the filters into it with a React portal. When the
   slot doesn't exist (menu collapsed, Dashboard closed) or on narrow screens,
   the filters show at the top of the page.
-- **Summary:** the totals (`Totals`), then tabs for Financial Year, Labs by
-  phase (`PhaseCards`), Institute-wise and Domain-wise. The open tab is kept
+- **Summary:** the totals (`Totals`), then tabs Financial year wise, Phase
+  wise (`PhaseCards`), Institute wise and Domain wise. The open tab is kept
   in `Main.js` (`summaryTab`).
 - **Totals** and **phase cards** come from the filtered labs. Phases are not hard-coded: `utils/phases.js` turns `3-ext`
   into "Phase 3 Extended", and a new value adds its own card and column.
@@ -475,28 +480,50 @@ of it.
 
 ## 10. Frontend structure
 
-There is no router for the main pages. `Main.js` holds a boolean "view"
-state per page, and `NavBar.js` sets them from the left menu.
+There is no router for the main pages. `Main.js` holds one `page` value
+(`summary`, `labs`, `onboard-exp`, `onboard-lab`, `host-new`, `host-update`,
+`queue`, `report-repos`, `report-hosting`, `users`); `NavBar.js` sets it from
+the left menu. `PAGE_ROLES` in `Main.js` says which role each page needs: a
+page the role can't open shows the Summary instead (the server refuses its
+data anyway).
+
+The menu, in order:
+
+| Group | Pages | Role |
+|---|---|---|
+| Dashboard | Summary, Labs and Experiments | everyone, signed in or not |
+| Onboarding | Experiment repos, Lab repository | admin |
+| Hosting | Host a new lab, Update a hosted lab | deployer |
+| Reports | Repositories created, Hosting history | admin |
+| Deploy queue | (one page) | deployer |
+| Admin | Users | admin |
+
+Selecting a group opens its first page; a group's pages show while one of
+them is open (the Dashboard's always). The Hosting pages have a Deploy queue
+button in the top bar; the queue page has the Deploy button.
 
 | File | What it is |
 |---|---|
-| `Main.js` | page switching, dashboard filters, experiments view, Add lab modal |
+| `Main.js` | page switching (`page`, `PAGE_ROLES`), dashboard filters, experiments view, Update a hosted lab and Deploy queue layouts |
 | `App.js`, `Protected.js` | routes: `/` public view (or on to `/dashboard` when signed in), `/dashboard` the full app, `/callback` sign-in, `/signin` the older sign-in page |
-| `components/NavBar.js` | header, Sign in button (public view) or profile menu, left menu (role-aware, Dashboard group with Summary and Labs and Experiments, and the filter slot), the Deploy button and deploy sequence |
+| `components/NavBar.js` | header, Sign in button (public view) or profile menu, left menu (role-aware groups, and the filter slot under the Dashboard), the Deploy queue and Deploy buttons, and the deploy sequence |
 | `components/SignIn.js` | sign-in page and the short sign-in messages |
 | `components/dashboard/DashboardPage.js` | Summary (`page="summary"`) and Labs and Experiments (`page="labs"`) |
 | `components/dashboard/DashboardFilters.js`, `DashboardLabs.js` | checkbox filters with counts; labs table, Reported date and CSV |
 | `components/ExperimentTable.js` | a lab's experiments, with a back button |
-| `components/search-box-component/*`, `SearchBox.js`, `ResultViewBox.js` | Lab Search and the descriptor editor |
-| `components/HostingInfoForm.js` | hosting request details when adding to the Deploy List |
-| `components/DeployTable.js` | Deploy List table |
-| `components/AddLab.js` | Add lab modal |
-| `components/AnalyticsTable.js` | Hosting Info |
-| `components/repos/CreateRepoPage.js`, `LabRepoForm.js` | Create Repo |
+| `components/hosting/NewHostPage.js` | Hosting › Host a new lab: read the descriptor, add the lab, add it to the deploy queue |
+| `components/search-box-component/*`, `SearchBox.js`, `ResultViewBox.js` | Hosting › Update a hosted lab: search and the descriptor editor |
+| `utils/prepareDeploy.js` | `prepareDeployItem`: tags, experiment count, phase and workflows for a lab going into the queue (used by both Hosting pages) |
+| `components/HostingInfoForm.js` | hosting request details when adding to the deploy queue |
+| `components/DeployTable.js` | deploy queue table |
+| `components/AnalyticsTable.js` | Reports › Hosting history |
+| `components/repos/CreateRepoPage.js` | `mode="experiment"` and `mode="lab"`: the Onboarding pages; `mode="history"`: Reports › Repositories created |
+| `components/repos/LabRepoForm.js` | the lab repository form |
+| `components/AddLab.js` | the old Add lab pop-up; no longer used (replaced by `NewHostPage.js`) |
 | `components/UsersPage.js` | Users |
 | `utils/config_data.js` | API base paths (`SEARCH_API`, `ADMIN_API`, `REPOS_API`), schema and workflow config loaders, table styles |
 | `utils/useCurrentUser.js` | signed-in user and role helpers |
-| `utils/useLabList.js`, `useSearchList.js` | Deploy List and search state |
+| `utils/useLabList.js`, `useSearchList.js` | deploy queue and search state |
 
 **Styles:** `css/theme.css` (the palette variables are at the top), plus
 Tailwind classes. Every table is centred. Keep new UI in the same style:
@@ -654,10 +681,11 @@ database, never the live one.
 **Add a page:**
 
 1. Create the component under `frontend/src/components/`.
-2. Add a view state in `Main.js` and render the component.
-3. Add a menu item in `NavBar.js` (`pages`), gated by role if needed, and
-   set the view in `goTo`. The public view shows only the Dashboard group;
-   don't add a page to it unless it needs no sign-in.
+2. Add its key and role to `PAGE_ROLES` in `Main.js`, and render the
+   component when `shown` is that key.
+3. Add it to `pages` in `NavBar.js`, on its own or as a child of a group,
+   gated by role. The public view shows only the Dashboard group; don't add a
+   page to it unless it needs no sign-in.
 4. Use the existing layout classes.
 
 **Add an API endpoint:**
@@ -695,7 +723,7 @@ database, never the live one.
 | The public view shows old numbers | the public data is kept for 60 seconds; reload after a minute |
 | `/healthz` returns 503 | the database is unreachable: check the connection settings, that the database project isn't paused, and the network (some networks block ports 5432 and 6543) |
 | A deploy fails during the build | a migration failed; the build log shows which file. Fix it with a new migration |
-| Create Repo shows "not set up yet" | the GitHub App ID or private key isn't set, or the App isn't installed |
+| Onboarding shows "not set up yet" | the GitHub App ID or private key isn't set, or the App isn't installed |
 | 403 "Resource not accessible by integration" | the GitHub App lacks a permission, or a permission change hasn't been accepted by an organization owner |
 | A new experiment repository never gets `gh-pages` | the first push came before GitHub registered its workflows; push a small change to `testing`, then use Set up Pages |
 | `npx vercel --prod` ends with `ECONNRESET` | the network dropped while the CLI waited; check the deployment in the Vercel dashboard (it may have succeeded) and retry on a stable network |

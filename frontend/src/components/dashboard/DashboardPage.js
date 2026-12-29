@@ -49,10 +49,10 @@ const groupBy = (labs, field) => {
 };
 
 const SUMMARY_TABS = [
-  { key: "fy", label: "Financial Year wise summary" },
-  { key: "phase", label: "Labs by phase" },
-  { key: "institute", label: "Institute-wise hosted summary" },
-  { key: "domain", label: "Domain-wise hosted summary" },
+  { key: "fy", label: "Financial year wise" },
+  { key: "phase", label: "Phase wise" },
+  { key: "institute", label: "Institute wise" },
+  { key: "domain", label: "Domain wise" },
 ];
 
 function DashboardPage({

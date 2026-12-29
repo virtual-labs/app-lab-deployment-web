@@ -1,6 +1,5 @@
 import React from "react";
-import axios from "axios";
-import { SEARCH_API } from "../../utils/config_data";
+import { prepareDeployItem } from "../../utils/prepareDeploy";
 import ReactLoading from "react-loading";
 import HostingInfoForm from "../HostingInfoForm";
 import { useCurrentUser } from "../../utils/useCurrentUser";
@@ -14,91 +13,17 @@ const ResultBox = ({ result, setPresent, present, inList }) => {
   const [temLab, setTemLab] = React.useState({});
 
   const addToList = async (lab) => {
+    if (loading) return;
+    setLoading(true);
     try {
-      if (loading) return;
-      setLoading(true);
-      let response = await axios.get(
-        SEARCH_API +
-          "/get_latest_tag?repoName=" +
-          lab.repoName
-      );
-      const { latestTag, prevTag } = response.data;
-      response = await axios.get(
-        SEARCH_API +
-          "/get_deployed_labs?repoName=" +
-          lab.repoName
-      );
-      const { len, phase } = response.data;
-
-      let response2 = await axios.get(
-        SEARCH_API +
-          "/get_workflow_list?repoName=" +
-          lab.repoName
-      );
-
-      const { workflows } = response2.data;
-
-      if (workflows.length === 0) {
-        alert("No workflows found for the lab with your credentials");
-        setLoading(false);
-        return;
-      }
-
-      // let hostingURL = prompt("Enter hosting request URL:");
-      // if (validateURL(hostingURL)) {
-      //   alert("Please enter a valid URL");
-      //   setLoading(false);
-      //   return;
-      // }
-      // let hostingRequester = prompt("Enter hosting requester:");
-      // if (!hostingRequester) {
-      //   alert("Please enter a valid hosting requester");
-      //   setLoading(false);
-      //   return;
-      // }
-
-      // let hostingRequestDate = prompt(
-      //   "Enter hosting request date (mm/dd/yyyy):"
-      // );
-
-      // const errorMessage = validateDate(hostingRequestDate);
-
-      // if (errorMessage) {
-      //   alert(errorMessage);
-      //   setLoading(false);
-      //   return;
-      // } else {
-      //   console.log("Date is valid!");
-      // }
-
-      let newLab = {
-        ...lab,
-        latestTag,
-        // ,
-        prevTag,
-        // ,
-        status: "-",
-        conclusion: null,
-        // ,
-        experimentCount: len,
-        phase,
-        workflows,
-        selectedWorkflow: workflows[0],
-      };
-      setTemLab(newLab);
+      setTemLab(await prepareDeployItem(lab));
       setModal(true);
-
-      //
     } catch (err) {
-      alert(
-        "Error adding lab to deploy list: Not able to fetch latest tag or workflow list"
-      );
-      console.log(err);
+      alert(err.message);
     } finally {
       setLoading(false);
     }
   };
-
   const handleClick = (event) => {
     event.stopPropagation();
     setPresent(result);

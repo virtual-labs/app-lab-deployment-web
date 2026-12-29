@@ -14,11 +14,11 @@ For how the application is built, see the
 4. [Finding your way around](#4-finding-your-way-around)
 5. [Dashboard: Summary](#5-dashboard-summary)
 6. [Dashboard: Labs and Experiments](#6-dashboard-labs-and-experiments)
-7. [Lab Search and lab descriptors](#7-lab-search-and-lab-descriptors)
-8. [Adding a new lab](#8-adding-a-new-lab)
-9. [Deploying labs](#9-deploying-labs)
-10. [Hosting Info](#10-hosting-info)
-11. [Create Repo (Admins)](#11-create-repo-admins)
+7. [Onboarding (Admins)](#7-onboarding-admins)
+8. [Hosting: Host a new lab](#8-hosting-host-a-new-lab)
+9. [Hosting: Update a hosted lab](#9-hosting-update-a-hosted-lab)
+10. [Deploy queue](#10-deploy-queue)
+11. [Reports (Admins)](#11-reports-admins)
 12. [Users (Admins)](#12-users-admins)
 13. [Questions and problems](#13-questions-and-problems)
 
@@ -34,7 +34,7 @@ The Lab Deployment tool is where the Virtual Labs team:
 - deploys one or more labs to the Virtual Labs website in one go, or reverts a
   lab to its previous version
 - keeps the full history of every hosting
-- creates new experiment and lab repositories on GitHub from forum requests
+- creates new experiment and lab repositories on GitHub from forum requests (Onboarding)
 - manages who can use the tool and what they are allowed to do
 
 ## 2. Signing in
@@ -68,31 +68,30 @@ takes effect straight away.
 |---|:---:|:---:|:---:|:---:|:---:|
 | See Summary and Labs and Experiments | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Open a lab's experiment list | | ✓ | ✓ | ✓ | ✓ |
-| Search labs and read lab descriptors | | ✓ | ✓ | ✓ | ✓ |
-| See Hosting Info | | ✓ | ✓ | ✓ | ✓ |
 | Edit a lab's **Reported date** | | | ✓ | | ✓ |
-| Edit and save lab descriptors | | | | ✓ | ✓ |
-| Add labs, deploy labs, revert labs | | | | ✓ | ✓ |
-| Create experiment and lab repositories | | | | | ✓ |
+| Hosting: add, update, deploy and revert labs; edit descriptors | | | | ✓ | ✓ |
+| Onboarding: create experiment and lab repositories | | | | | ✓ |
+| Reports: repositories created and hosting history | | | | | ✓ |
 | Add users, change roles, turn access off | | | | | ✓ |
 
-After signing in, Viewers and Reporters start on the Summary; Deployers and
-Admins start on Lab Search.
+Everyone starts on the Summary.
 
 ## 4. Finding your way around
 
 The left menu lists the pages you can open. You only see the pages your role
 allows.
 
-- **Dashboard**: select it to show or hide its two pages:
-  - **Summary**
-  - **Labs and Experiments**
-- **Lab Search**
-- **Deploy List** (Deployers and Admins). The number beside it shows how many
-  labs are waiting in the list.
-- **Hosting Info**
-- **Create Repo** (Admins)
+- **Dashboard** (everyone): **Summary** and **Labs and Experiments**
+- **Onboarding** (Admins): **Experiment repos** and **Lab repository**
+- **Hosting** (Deployers and Admins): **Host a new lab** and **Update a hosted
+  lab**
+- **Reports** (Admins): **Repositories created** and **Hosting history**
+- **Deploy queue** (Deployers and Admins). The number beside it shows how
+  many labs are waiting.
 - **Admin** section (Admins only): **Users**
+
+Selecting a group opens its first page, and its pages show under it while you
+are in it. The Dashboard's pages always show.
 
 **Collapse menu** at the bottom of the menu shrinks it to icons, which leaves
 more room for wide tables. Hover over an icon to see its name. On a narrow
@@ -104,9 +103,8 @@ and the menu shows **Deployment in progress**.
 ### Dashboard filters
 
 On Summary and Labs and Experiments, the **Filters** panel sits in the left
-menu, under the Dashboard pages. (If the menu is collapsed, the Dashboard
-items are closed, or the screen is narrow, the same filters show at the top of
-the page instead.)
+menu, under the Dashboard pages. (If the menu is collapsed or the screen is
+narrow, the same filters show at the top of the page instead.)
 
 - **Search labs**: text in the lab, repository, institute or domain name.
 - **Institute**, **Domain** and **Phase**: tick one or more boxes. The number
@@ -125,13 +123,13 @@ The Summary gives the overall picture of what is hosted.
 At the top, the **totals**: labs hosted, experiments, institutes, domains,
 and the date of the last hosting. Below them, four tabs:
 
-- **Financial Year wise summary**: labs and experiments developed in each
+- **Financial year wise**: labs and experiments developed in each
   financial year (April to March), counted by each lab's First Hosted Date.
   Labs without a recorded date are counted in a **not recorded yet** row, so
   the total always matches the number of hosted labs.
-- **Labs by phase**: one card per phase with its labs, experiments and share
+- **Phase wise**: one card per phase with its labs, experiments and share
   of all labs. A new phase (for example Phase 4) appears by itself.
-- **Institute-wise hosted summary** and **Domain-wise hosted summary**: labs,
+- **Institute wise** and **Domain wise**: labs,
   experiments and labs per phase.
 
 The page remembers the tab you last opened.
@@ -168,113 +166,11 @@ Each lab has one Reported date.
 The tool records who changed the date and when. Note that the starting
 Reported dates were placeholder values; Reporters should correct them.
 
-## 7. Lab Search and lab descriptors
+## 7. Onboarding (Admins)
 
-1. Open **Lab Search**.
-2. Type part of a lab name and choose **Search**.
-3. Select a lab in the results. Its lab descriptor opens on the right.
-
-The descriptor panel:
-
-- shows **Valid Descriptor** (green) or **Invalid Descriptor** (red). The
-  descriptor is checked against the official Virtual Labs descriptor schema,
-  and any errors are listed.
-- for **Viewers and Reporters**, is read-only.
-- for **Deployers and Admins**, can be edited. Choose **Save** to commit the
-  change to `lab-descriptor.json` in the lab's GitHub repository (on its
-  default branch).
-
-**Tip:** fix every error before saving; a lab with an invalid descriptor may
-fail to deploy.
-
-## 8. Adding a new lab
-
-Deployers and Admins can add a lab that is not yet in the tool.
-
-1. Choose **Add lab** at the top right.
-2. Paste the lab's GitHub repository link (for example
-   `https://github.com/virtual-labs/lab-...`) and choose **Load**.
-3. The tool reads the lab's descriptor and fills in the institute, lab name,
-   lab link, discipline and descriptor link. Check them.
-4. Choose **Add**. If the lab already exists, its details are updated instead.
-
-The lab then appears in Lab Search and can be deployed.
-
-## 9. Deploying labs
-
-Deployers and Admins can deploy several labs at once.
-
-### Step 1: add labs to the Deploy List
-
-1. In **Lab Search**, find the lab and choose **Add to deploy**.
-2. Fill in the hosting request details:
-   - **Hosting Request URL**: the link to the request (for example the forum
-     issue)
-   - **Requester Name**
-   - **Request Date**
-   - **Remarks** (optional)
-3. Choose **Add to deploy**. Repeat for each lab.
-
-### Step 2: check the Deploy List
-
-Open **Deploy List**. Each row shows the lab, its repository and descriptor,
-the **Existing tag** (version now live) and the **New tag** it will get, and
-the hosting request details.
-
-For each lab:
-
-- choose the **Workflow**: the GitHub Actions workflow that builds and
-  publishes the lab (for example the production deployment for Phase 3 labs,
-  or a testing deployment)
-- tick **Revert to Previous** only if you want to roll the lab back to its
-  previous version instead of deploying the latest content
-- remove a lab you added by mistake with the red **X** at the start of its
-  row; the **X** in the heading empties the whole list
-
-### Step 3: deploy
-
-Choose **Deploy** at the top of the page. All labs in the list start
-together. The **Status** and **Conclusion** columns update by themselves:
-
-| Status | Meaning |
-|---|---|
-| Waiting / Started | the request was sent to GitHub |
-| Queued / In progress | GitHub Actions is building the lab |
-| Reverting | (revert only) the lab is being moved back to its previous version |
-| Adding tag | the build worked; the new version tag is being created |
-| Adding analytics | the hosting is being recorded in the tool |
-| Done | finished: the lab is live and recorded |
-| Failed | something went wrong; see the Conclusion column |
-
-When a normal deployment succeeds, the tool creates the next version tag (for
-example `v1.0.4` after `v1.0.3`) and records the hosting in Hosting Info. A
-revert records the hosting without a new tag.
-
-**Note:** a revert moves the lab's default branch back to the commit of the
-previous tag. Any changes made after that tag are no longer on the branch.
-Only revert when you are sure.
-
-**Tip:** stay on the page until every lab shows Done or Failed. If a lab
-fails, open its repository's **Actions** tab on GitHub to see why, fix the
-problem, and deploy it again.
-
-## 10. Hosting Info
-
-Hosting Info is the full history of hostings, newest first.
-
-- **Totals** at the top summarise the hostings shown.
-- **Filters**:
-  - **Date**: pick a date column, then a From and To date
-  - **Experiments**: a minimum and maximum number
-  - **Search**: text in all columns or in one column (lab, institute,
-    requester, and so on)
-- Select a column heading to sort.
-
-## 11. Create Repo (Admins)
-
-Create Repo makes new repositories in the `virtual-labs` GitHub organization.
-The page offers two options: **Experiment repositories** and **Lab
-repository**.
+Onboarding makes new repositories in the `virtual-labs` GitHub organization,
+before a lab is hosted. Select **Onboarding** in the menu; it has two pages:
+**Experiment repos** (Experiment repositories) and **Lab repository**.
 
 Each person can create up to 30 repositories an hour, and everyone together
 up to 60. The page shows how many you have left and, at the limit, when you
@@ -283,7 +179,7 @@ can create the next one.
 The tool never deletes or changes existing repositories, never posts comments
 on GitHub, and never sets custom domains.
 
-### 11.1 Experiment repositories
+### 7.1 Experiment repositories
 
 Use this when a forum request (an issue in `engineers-forum`) asks for new
 experiment repositories.
@@ -323,9 +219,9 @@ experiment repositories.
 **GitHub Pages:** the website is published from the `gh-pages` branch, which
 GitHub Actions creates the first time the template's workflow runs. If the
 branch is ready when the repository is created, Pages is switched on straight
-away. Otherwise, a few minutes later choose **Set up Pages** on the
-repository's row in the history, or **Set up Pages for N waiting** for all of
-them.
+away. Otherwise, a few minutes later open **Reports › Repositories created** and
+choose **Set up Pages** on the repository's row, or **Set up Pages for N
+waiting** for all of them.
 
 **Draft comment for the issue:** after a list is created, the page shows a
 draft comment with the experiment names and repository links. You can edit
@@ -334,7 +230,7 @@ into the comment box, check it, and post it yourself.
 
 **Start a new list** clears the form.
 
-### 11.2 Lab repository
+### 7.2 Lab repository
 
 Use this when a lab hosting request issue asks for a lab repository.
 
@@ -361,13 +257,132 @@ Use this when a lab hosting request issue asks for a lab repository.
 
 Lab repositories get no developer access, topics, website link, Pages or
 comment draft; the comment follows after hosting. Host the lab afterwards in
-the usual way, through the Deploy List.
+the usual way, through **Hosting › Host a new lab**.
 
-### 11.3 History
+## 8. Hosting: Host a new lab
+
+Deployers and Admins. Use this for a lab that has never been hosted. Select
+**Hosting** in the menu; it opens **Host a new lab**.
+
+1. Paste the lab's GitHub repository link (for example
+   `https://github.com/virtual-labs/lab-...`) and choose **Load**.
+2. The tool reads the lab's `lab-descriptor.json` and shows the lab name,
+   institute, discipline, lab address, repository and descriptor. Check them.
+3. Choose **Add lab**. (If the lab is already in the tool, its details are
+   updated.)
+4. Choose **Add to deploy queue** and fill in the hosting request details
+   (see [Deploy queue](#10-deploy-queue)). Then deploy it from the queue.
+
+**Host another lab** clears the page.
+
+## 9. Hosting: Update a hosted lab
+
+Deployers and Admins. Use this to deploy a hosted lab's latest content, or to
+revert it to its previous version. Open **Hosting › Update a hosted lab**.
+
+1. Type part of a lab name (or its repository, institute or discipline) and
+   choose **Search**.
+2. Select a lab in the results. Its lab descriptor opens on the right.
+3. Choose **Add to deploy** on the lab and fill in the hosting request
+   details (see [Deploy queue](#10-deploy-queue)).
+
+The descriptor panel:
+
+- shows **Valid Descriptor** (green) or **Invalid Descriptor** (red). The
+  descriptor is checked against the official Virtual Labs descriptor schema,
+  and any errors are listed.
+- can be edited. Choose **Save** to commit the change to
+  `lab-descriptor.json` in the lab's GitHub repository (on its default
+  branch).
+
+**Tip:** fix every error before saving; a lab with an invalid descriptor may
+fail to deploy.
+
+Both Hosting pages have a **Deploy queue** button at the top right, with the
+number of labs waiting.
+
+## 10. Deploy queue
+
+Deployers and Admins can deploy several labs at once. Open **Deploy queue** in
+the menu, or the **Deploy queue** button on the Hosting pages. The number
+beside it shows how many labs are waiting.
+
+### Step 1: add labs to the queue
+
+1. From **Host a new lab** (**Add to deploy queue**) or **Update a hosted
+   lab** (**Add to deploy**), add the lab.
+2. Fill in the hosting request details:
+   - **Hosting Request URL**: the link to the request (for example the forum
+     issue)
+   - **Requester Name**
+   - **Request Date**
+   - **Remarks** (optional)
+3. Choose **Add to deploy**. Repeat for each lab.
+
+### Step 2: check the queue
+
+Open **Deploy queue**. Each row shows the lab, its repository and descriptor,
+the **Existing tag** (version now live) and the **New tag** it will get, and
+the hosting request details.
+
+For each lab:
+
+- choose the **Workflow**: the GitHub Actions workflow that builds and
+  publishes the lab (for example the production deployment for Phase 3 labs,
+  or a testing deployment)
+- tick **Revert to Previous** only if you want to roll the lab back to its
+  previous version instead of deploying the latest content
+- remove a lab you added by mistake with the red **X** at the start of its
+  row; the **X** in the heading empties the whole queue
+
+### Step 3: deploy
+
+Choose **Deploy N labs** at the top right. All labs in the queue start
+together. The **Status** and **Conclusion** columns update by themselves:
+
+| Status | Meaning |
+|---|---|
+| Waiting / Started | the request was sent to GitHub |
+| Queued / In progress | GitHub Actions is building the lab |
+| Reverting | (revert only) the lab is being moved back to its previous version |
+| Adding tag | the build worked; the new version tag is being created |
+| Adding analytics | the hosting is being recorded in the tool |
+| Done | finished: the lab is live and recorded |
+| Failed | something went wrong; see the Conclusion column |
+
+When a normal deployment succeeds, the tool creates the next version tag (for
+example `v1.0.4` after `v1.0.3`) and records the hosting in the hosting history. A
+revert records the hosting without a new tag.
+
+**Note:** a revert moves the lab's default branch back to the commit of the
+previous tag. Any changes made after that tag are no longer on the branch.
+Only revert when you are sure.
+
+**Tip:** stay on the page until every lab shows Done or Failed. If a lab
+fails, open its repository's **Actions** tab on GitHub to see why, fix the
+problem, and deploy it again.
+
+## 11. Reports (Admins)
+
+Select **Reports** in the menu; it has two pages.
+
+### 11.1 Repositories created
 
 The bottom of the page lists every request: when, who, the issue, the
 repository, the experiment or lab, the developers, the status and Pages.
 Failed attempts are listed too, with the reason.
+
+### 11.2 Hosting history
+
+The full history of hostings, newest first.
+
+- **Totals** at the top summarise the hostings shown.
+- **Filters**:
+  - **Date**: pick a date column, then a From and To date
+  - **Experiments**: a minimum and maximum number
+  - **Search**: text in all columns or in one column (lab, institute,
+    requester, and so on)
+- Select a column heading to sort.
 
 ## 12. Users (Admins)
 
@@ -394,7 +409,7 @@ see the Dashboard without signing in.
 [Roles](#3-roles-who-can-do-what).
 
 **Pages are locked.** A deployment is running. Wait until every lab in the
-Deploy List shows Done or Failed.
+deploy queue shows Done or Failed.
 
 **A deployment failed.** Check the Conclusion column, then the lab
 repository's **Actions** tab on GitHub. Common causes are an invalid
@@ -406,7 +421,7 @@ If `gh-pages` never appears, make a small change on the repository's
 `testing` branch (for example, edit the README on GitHub) so the workflow runs,
 then choose **Set up Pages**.
 
-**Create Repo says the limit is reached.** The page shows when you can
+**Onboarding says the limit is reached.** The page shows when you can
 create the next repository.
 
 **The numbers look wrong.** Check whether a filter is set; the Filters panel

@@ -12,7 +12,7 @@ import {
 } from "./utils/config_data";
 import { LabListProvider } from "./utils/useLabList";
 import { SearchListProvider } from "./utils/useSearchList";
-import AddLab from "./components/AddLab";
+import NewHostPage from "./components/hosting/NewHostPage";
 import DeployTable from "./components/DeployTable";
 import { useDeployLabList } from "./utils/useLabList";
 import { USER_API } from "./utils/config_data";
@@ -31,14 +31,9 @@ function Main({ publicView = false }) {
   const [present, setPresent] = useState(DEFAULT_SECTION);
   const [jsonData, setJsonData] = useState({});
   const [loading, setLoading] = useState(false);
-  const [modal, setModal] = useState(false);
   const [userInfo, setUserInfo] = useState({});
-  const [showDeployTab, setShowDeployTab] = useState(false);
-  const [viewAnalytics, setViewAnalytics] = useState(false);
-  const [viewUsers, setViewUsers] = useState(false);
-  const [viewCreateRepo, setViewCreateRepo] = useState(false);
-  const [viewDashboard, setViewDashboard] = useState(publicView);
-  const [viewLabs, setViewLabs] = useState(false);
+  // The page shown: one of the keys in PAGE_ROLES below.
+  const [page, setPage] = useState("summary");
   // Filters shared by the Dashboard and Labs and Experiments pages.
   const [dashFilters, setDashFilters] = useState(NO_FILTERS);
   // The dashboard filters show in the left menu: the menu gives this slot,
@@ -46,10 +41,7 @@ function Main({ publicView = false }) {
   const [filterSlot, setFilterSlot] = useState(null);
   // The Summary's open tab, kept while moving between pages.
   const [summaryTab, setSummaryTab] = useState("fy");
-  const openLabsPage = () => {
-    setViewDashboard(false);
-    setViewLabs(true);
-  };
+  const openLabsPage = () => setPage("labs");
   const [accessError, setAccessError] = useState("");
 
   const { labname } = useParams();
@@ -59,12 +51,7 @@ function Main({ publicView = false }) {
   // still set.
   const backToLabs = () => {
     navigate("/dashboard");
-    setShowDeployTab(false);
-    setViewAnalytics(false);
-    setViewUsers(false);
-    setViewCreateRepo(false);
-    setViewDashboard(false);
-    setViewLabs(true);
+    setPage("labs");
   };
 
   const viewExpInfo = labname !== undefined;
@@ -131,13 +118,16 @@ function Main({ publicView = false }) {
       }
       response = await response.json();
       setUserInfo({ ...(response.info || {}), role: response.role });
-      // Viewers and Reporters cannot deploy, so they start on the Dashboard.
-      if (response.role === "viewer" || response.role === "reporter") setViewDashboard(true);
     }
     if (!publicView) fetchData();
   }, [publicView]);
 
   if (accessError) return <NoAccess message={accessError} />;
+
+  // A page the role can't open shows the Summary instead (the server refuses
+  // its data anyway).
+  const role = publicView ? null : userInfo.role || null;
+  const shown = viewExpInfo ? "experiments" : canOpen(page, role) ? page : "summary";
 
   return (
     <CurrentUserProvider value={{ user: userInfo, role: userInfo.role || null }}>
@@ -145,27 +135,15 @@ function Main({ publicView = false }) {
       <LabListProvider>
         <DescriptorTemplateProvider>
           <div className="vl-app flex flex-col h-screen w-screen overflow-hidden">
-            {modal && <AddLab setModal={setModal} />}
               <NavBar
-                setModal={setModal}
-                setShowDeployTab={setShowDeployTab}
-                showDeployTab={showDeployTab}
+                page={viewExpInfo ? "labs" : shown}
+                setPage={setPage}
                 userInfo={userInfo}
-                setViewAnalytics={setViewAnalytics}
-                viewAnalytics={viewAnalytics}
-                setViewUsers={setViewUsers}
-                viewUsers={viewUsers}
-                setViewCreateRepo={setViewCreateRepo}
-                viewCreateRepo={viewCreateRepo}
-                setViewDashboard={setViewDashboard}
-                viewDashboard={viewDashboard}
-                setViewLabs={setViewLabs}
-                viewLabs={viewLabs}
                 viewExpInfo={viewExpInfo}
                 filterSlotRef={setFilterSlot}
                 publicView={publicView}
               >
-            {!viewExpInfo && viewDashboard && (
+            {shown === "summary" && (
               <DashboardPage
                 page="summary"
                 filters={dashFilters}
@@ -177,32 +155,28 @@ function Main({ publicView = false }) {
                 publicView={publicView}
               />
             )}
-            {!viewExpInfo && !viewDashboard && viewLabs && (
+            {shown === "labs" && (
               <DashboardPage page="labs" filters={dashFilters} setFilters={setDashFilters} filterSlot={filterSlot} publicView={publicView} />
             )}
-            {!viewExpInfo && !viewDashboard && !viewLabs && viewUsers && <UsersPage />}
-            {!viewExpInfo && !viewDashboard && !viewLabs && !viewUsers && viewCreateRepo && <CreateRepoPage />}
-            {!viewExpInfo &&
-              !viewDashboard &&
-              !viewLabs &&
-              !viewAnalytics &&
-              !viewUsers &&
-              !viewCreateRepo &&
-              (showDeployTab ? (
-                <DeployLabComponent />
-              ) : (
-                <LabComponent
-                  {...{
-                    setPresent,
-                    jsonData,
-                    loading,
-                    present,
-                    setLoading,
-                  }}
-                />
-              ))}
-            {!viewExpInfo && !viewDashboard && !viewLabs && !viewUsers && !viewCreateRepo && viewAnalytics && <AnalyticsComponent />}
-            {viewExpInfo && !publicView && <ExperimentTable labName={labname} onBack={backToLabs} />}
+            {shown === "experiments" && !publicView && <ExperimentTable labName={labname} onBack={backToLabs} />}
+            {shown === "onboard-exp" && <CreateRepoPage mode="experiment" onOpenHistory={() => setPage("report-repos")} />}
+            {shown === "onboard-lab" && <CreateRepoPage mode="lab" onOpenHistory={() => setPage("report-repos")} />}
+            {shown === "host-new" && <NewHostPage onOpenQueue={() => setPage("queue")} />}
+            {shown === "host-update" && (
+              <LabComponent
+                {...{
+                  setPresent,
+                  jsonData,
+                  loading,
+                  present,
+                  setLoading,
+                }}
+              />
+            )}
+            {shown === "queue" && <DeployLabComponent onAddLabs={setPage} />}
+            {shown === "report-repos" && <CreateRepoPage mode="history" />}
+            {shown === "report-hosting" && <AnalyticsComponent />}
+            {shown === "users" && <UsersPage />}
               </NavBar>
           </div>
         </DescriptorTemplateProvider>
@@ -230,12 +204,56 @@ const NoAccess = ({ message }) => (
   </div>
 );
 
-const DeployLabComponent = () => {
+// Who can open each page. Everyone (signed in or not) has the Dashboard.
+const PAGE_ROLES = {
+  summary: null,
+  labs: null,
+  "onboard-exp": "admin",
+  "onboard-lab": "admin",
+  "host-new": "deployer",
+  "host-update": "deployer",
+  queue: "deployer",
+  "report-repos": "admin",
+  "report-hosting": "admin",
+  users: "admin",
+};
+const RANK = { viewer: 1, reporter: 1, deployer: 2, admin: 3 };
+const canOpen = (page, role) => {
+  if (!(page in PAGE_ROLES)) return false;
+  const needed = PAGE_ROLES[page];
+  return !needed || (RANK[role] || 0) >= RANK[needed];
+};
+
+// The deploy queue: labs added from Hosting, deployed together with the
+// Deploy button in the top bar.
+const DeployLabComponent = ({ onAddLabs }) => {
   const { deployLabList } = useDeployLabList();
   return (
-    <>
-      <DeployTable data={deployLabList} />
-    </>
+    <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="px-6 pt-5 pb-3">
+        <h1 className="page-h">Deploy queue</h1>
+        <p className="page-sub">
+          {deployLabList.length === 0 ? (
+            <>
+              No labs waiting. Add labs from{" "}
+              <button type="button" className="table-link" onClick={() => onAddLabs("host-new")}>
+                Host a new lab
+              </button>{" "}
+              or{" "}
+              <button type="button" className="table-link" onClick={() => onAddLabs("host-update")}>
+                Update a hosted lab
+              </button>
+              .
+            </>
+          ) : (
+            `${deployLabList.length} lab${deployLabList.length > 1 ? "s" : ""} waiting. Choose each lab's workflow, then Deploy at the top right.`
+          )}
+        </p>
+      </div>
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <DeployTable data={deployLabList} />
+      </div>
+    </div>
   );
 };
 
@@ -247,18 +265,28 @@ const LabComponent = ({
   present,
   setLoading,
 }) => {
+  // Hosting > Update a hosted lab: find a hosted lab, check or edit its
+  // descriptor, and add it to the deploy queue (to redeploy or revert).
   return (
-    <div className="flex flex-1 flex-row flex-block overflow-hidden">
-      <div className="flex flex-col w-2/5 overflow-hidden">
-        <SearchBox setPresent={setPresent} present={present} />
+    <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="px-6 pt-5 pb-3">
+        <h1 className="page-h">Update a hosted lab</h1>
+        <p className="page-sub">
+          Find a lab, check its descriptor, and add it to the deploy queue to deploy its latest content or revert it.
+        </p>
       </div>
-      <div className="relative flex flex-col w-3/5 overflow-hidden">
-        <ResultViewBox
-          present={present}
-          json={jsonData}
-          loading={loading}
-          setLoading={setLoading}
-        />
+      <div className="flex flex-1 flex-row flex-block overflow-hidden">
+        <div className="flex flex-col w-2/5 overflow-hidden">
+          <SearchBox setPresent={setPresent} present={present} />
+        </div>
+        <div className="relative flex flex-col w-3/5 overflow-hidden">
+          <ResultViewBox
+            present={present}
+            json={jsonData}
+            loading={loading}
+            setLoading={setLoading}
+          />
+        </div>
       </div>
     </div>
   );

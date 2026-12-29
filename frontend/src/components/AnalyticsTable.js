@@ -4,7 +4,7 @@ import axios from "axios";
 import { Link } from "react-router-dom";
 import { SEARCH_API, tableStyle } from "../utils/config_data";
 
-// Hosting Info: one row per hosted lab (its live version), with a summary,
+// Reports > Hosting history: one row per hosted lab (its live version), with a summary,
 // filters and a paginated table, in the style of the outreach tracker.
 
 const GITHUB_PREFIX = "https://github.com/virtual-labs/";
@@ -197,7 +197,7 @@ function AnalyticsTable() {
   return (
     <div className="flex flex-col gap-5 px-6 pt-5 pb-10">
       <div>
-        <h1 className="page-h">Hosting Info</h1>
+        <h1 className="page-h">Hosting history</h1>
         <p className="page-sub">
           The live version of every hosted lab. Numbers follow the filters.
         </p>

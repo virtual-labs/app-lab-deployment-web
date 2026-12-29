@@ -44,7 +44,7 @@ that branch deploy by themselves; other branches are skipped.
 | `DATABASE_URL` | Supabase transaction pooler (port 6543) |
 | `MIGRATION_DATABASE_URL` | Supabase session pooler (port 5432), used by migrations during the build |
 | `DATABASE_CA_CERT` | Supabase CA certificate on one line, `\n` between lines |
-| `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` | the virtual-labs GitHub App, for the Create Repo page (see below). Mark both **Sensitive** |
+| `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` | the virtual-labs GitHub App, for the Onboarding pages (see below). Mark both **Sensitive** |
 | `GITHUB_APP_INSTALLATION_ID` | optional: found automatically from `GITHUB_OWNER` |
 | `EXPERIMENT_TEMPLATE_REPO` | optional: defaults to `ph3-exp-template` |
 | `LAB_TEMPLATE_REPO` | optional: defaults to `ph3-lab-template` |
@@ -57,10 +57,10 @@ managed on the **Users** page (admins only, in the page menu). The first admin,
 
 | Role | Can |
 | --- | --- |
-| Viewer | search labs, read descriptors, see Hosting Info and experiments |
+| Viewer | the Dashboard (as anyone can) plus each lab's experiment list |
 | Reporter | everything a Viewer can, plus edit the **Reported date** on the Labs and Experiments page |
-| Deployer | everything a Viewer can, plus add labs, edit descriptors, deploy and revert |
-| Admin | everything a Deployer can, plus edit the Reported date, create repositories, add users, change roles, turn access off |
+| Deployer | everything a Viewer can, plus Hosting (host a new lab, update a hosted lab, edit descriptors) and the Deploy queue: deploy and revert |
+| Admin | everything a Deployer can, plus edit the Reported date, Onboarding (create repositories), Reports (repositories created, hosting history), and Users |
 
 The server checks the role on every request, so a change applies at once.
 The app always keeps at least one active admin, and an admin cannot remove
@@ -69,7 +69,8 @@ Vercel.
 
 ## Create Repo (GitHub App for creating repositories)
 
-The **Create Repo** page (admins only) creates experiment repositories in the
+The **Onboarding** pages (admins only; called Create Repo in the code)
+create experiment repositories in the
 organization from a forum request (an issue in `engineers-forum`). Paste the
 list of experiment names, one per line, with the issue link, institute, Lab
 Name, topics, and the primary and secondary GitHub handles. The page checks
@@ -112,7 +113,7 @@ the repository, never sent to the browser, and never written to the logs.
 
 ### Lab repositories
 
-The second option on the Create Repo page creates a **lab repository** from a
+**Onboarding › Lab repository** creates a **lab repository** from a
 lab hosting request issue (e.g. `engineers-forum` issue 1221):
 
 1. Paste the issue link and choose **Read the issue**. The app reads the issue
@@ -139,7 +140,7 @@ lab hosting request issue (e.g. `engineers-forum` issue 1221):
    creating. The request (with the descriptor) is kept in `repo_requests`
    (migration `010`).
 
-Hosting the lab afterwards is unchanged (Deploy List).
+Hosting the lab afterwards is unchanged (Hosting › Host a new lab, then the Deploy queue).
 
 ### One-time setup (an owner of the virtual-labs organization)
 
@@ -167,7 +168,7 @@ Hosting the lab afterwards is unchanged (Deploy List).
      the `-----BEGIN` and `-----END` lines
 7. **Delete the `.pem` file** from the computer. `*.pem` is git-ignored, but
    the only copy should be in Vercel. If it is needed again, generate a new key.
-8. Redeploy. The Create Repo page then shows the form without the
+8. Redeploy. The Onboarding pages then show the form without the
    "not set up yet" notice.
 
 ### If the key may have leaked
