@@ -116,7 +116,7 @@ function ReportedDateCell({ lab, canEdit, formatDate, onSaved }) {
   );
 }
 
-function DashboardLabs({ labs, rows: shown, filtered, formatDate, onLabChanged }) {
+function DashboardLabs({ labs, rows: shown, filtered, formatDate, onLabChanged, publicView = false }) {
   const { canEditReportedDate } = useCurrentUser();
   const rows = React.useMemo(() => shown.map((l, i) => ({ ...l, serial: i + 1 })), [shown]);
 
@@ -155,11 +155,15 @@ function DashboardLabs({ labs, rows: shown, filtered, formatDate, onLabChanged }
         selector: (r) => r.experiments,
         sortable: true,
         width: "105px",
-        cell: (r) => (
-          <Link className="table-link" to={`/dashboard/${r.repoName}`} title="See this lab's experiments">
-            {r.experiments}
-          </Link>
-        ),
+        // The experiment list opens only after signing in.
+        cell: (r) =>
+          publicView ? (
+            <span>{r.experiments}</span>
+          ) : (
+            <Link className="table-link" to={`/dashboard/${r.repoName}`} title="See this lab's experiments">
+              {r.experiments}
+            </Link>
+          ),
       },
       {
         name: "First hosted",
@@ -205,7 +209,7 @@ function DashboardLabs({ labs, rows: shown, filtered, formatDate, onLabChanged }
           ),
       },
     ].map((column) => ({ ...column, center: true })),
-    [formatDate, canEditReportedDate, onLabChanged]
+    [formatDate, canEditReportedDate, onLabChanged, publicView]
   );
 
   return (

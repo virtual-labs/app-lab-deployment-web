@@ -92,7 +92,7 @@ api/index.js              Vercel function entry: exports backend/app.js
 backend/
   app.js                  Express app: CORS, health check, OAuth endpoints, routers
   server.js               Local server (npm start)
-  routes/                 lab.js, user.js, admin.js, repos.js
+  routes/                 lab.js, user.js, admin.js, repos.js, public.js
   controllers/            lab.js, user.js, admin.js, repos.js, lab-repos.js
   middleware/             authenticate.js, require-role.js, error-handler.js, not-found.js
   errors/                 HTTP error classes (BadRequest, Unauthenticated, Forbidden, ...)
@@ -122,6 +122,29 @@ vercel.json               install, build, rewrites, security headers
 ```
 
 ## 4. Authentication and roles
+
+### The public view
+
+Signing in is not needed to see **Summary** and **Labs and Experiments**.
+
+- `/` renders `Main` with `publicView` (`App.js`, `Home`). A browser with a
+  saved token goes on to `/dashboard`. `Protected` sends a browser without
+  one back to `/`.
+- In the public view, the menu shows only the Dashboard group, the top bar
+  has a **Sign in with GitHub** button (to `/auth/github`) instead of the
+  profile menu, and no user, descriptor or other signed-in call is made.
+- The data comes from `GET /api/public/dashboard` (`routes/public.js`), the
+  only API open without a token. It returns exactly what the dashboard shows:
+  lab, repository, institute, domain, phase, experiment count, tag, dates
+  (including the Reported date) and the number of hostings. It never
+  includes who hosted, requested or reported anything. The answer is kept
+  for 60 seconds per server instance (`Cache-Control: public, max-age=60`),
+  so heavy traffic costs one query a minute.
+- Experiment counts are plain numbers in the public view: the experiment
+  list reads the lab's descriptor from GitHub and stays behind sign-in.
+- A missing or expired token (any `401`) removes the token and returns the
+  browser to the public view.
+- Signed in but not in `app_users`: "No access yet", as before.
 
 ### Sign-in flow
 
@@ -223,8 +246,9 @@ transaction, under an advisory lock (`db/migrate.js`).
 
 ## 6. API reference
 
-All `/api/*` routes need a valid token of an active user (section 4). Errors
-come back as JSON `{ "msg": "..." }` with a suitable HTTP status.
+All `/api/*` routes except `/api/public/*` need a valid token of an active
+user (section 4). Errors come back as JSON `{ "msg": "..." }` with a suitable
+HTTP status.
 
 ### Public
 
@@ -233,6 +257,7 @@ come back as JSON `{ "msg": "..." }` with a suitable HTTP status.
 | GET | `/healthz` | `{status, database}`; `503` if the database is unreachable |
 | GET | `/auth/github` | start GitHub OAuth |
 | POST | `/auth/github/access_token` | exchange an OAuth `code` for a token |
+| GET | `/api/public/dashboard` | every hosted lab for the public Summary and Labs and Experiments; read-only, no names, cached 60 s |
 
 ### `/api/user`
 
@@ -420,14 +445,27 @@ Admins only. All GitHub calls go through `github/repo-ops.js` and use the
 
 ## 9. Dashboard: how the figures are worked out
 
-`GET /api/lab/dashboard` returns all labs. Every figure is computed in the
-browser (`components/dashboard/DashboardPage.js`), so filters apply to all of
-it.
+`GET /api/lab/dashboard` (signed in) or `GET /api/public/dashboard` (public
+view) returns all labs; both give the same fields. Every figure is computed in
+the browser (`components/dashboard/DashboardPage.js`), so filters apply to all
+of it.
 
-- **Filters** (search, institute, domain, phase) are held in `Main.js`
-  (`dashFilters`) and shared by the Summary and Labs and Experiments pages.
-- **Totals** and **phase cards** (`Totals`, `PhaseCards`) come from the
-  filtered labs. Phases are not hard-coded: `utils/phases.js` turns `3-ext`
+- **Filters** (`DashboardFilters.js`): search text, plus Institute, Domain
+  and Phase as lists of ticked values (any number each). They are held in
+  `Main.js` (`dashFilters`) and shared by the Summary and Labs and
+  Experiments pages. A lab matches when it is in one of the ticked values of
+  every filter that has some. Each option's count is worked out with that
+  filter left out (`filterLabs(labs, filters, skip)`), so it shows what
+  ticking the box would give.
+- **Where the filters show:** the left menu gives an empty slot
+  (`filterSlotRef` in `NavBar.js`, `filterSlot` in `Main.js`), and
+  `DashboardPage` draws the filters into it with a React portal. When the
+  slot doesn't exist (menu collapsed, Dashboard closed) or on narrow screens,
+  the filters show at the top of the page.
+- **Summary:** the totals (`Totals`), then tabs for Financial Year, Labs by
+  phase (`PhaseCards`), Institute-wise and Domain-wise. The open tab is kept
+  in `Main.js` (`summaryTab`).
+- **Totals** and **phase cards** come from the filtered labs. Phases are not hard-coded: `utils/phases.js` turns `3-ext`
   into "Phase 3 Extended", and a new value adds its own card and column.
 - **Financial year** (April to March, `utils/financialYear.js`) is taken
   from `labs.first_hosted_on`. Labs without a date go into a "not recorded
@@ -443,10 +481,11 @@ state per page, and `NavBar.js` sets them from the left menu.
 | File | What it is |
 |---|---|
 | `Main.js` | page switching, dashboard filters, experiments view, Add lab modal |
-| `components/NavBar.js` | header, profile menu, left menu (role-aware, Dashboard group with Summary and Labs and Experiments), the Deploy button and deploy sequence |
-| `components/SignIn.js` | sign-in page and OAuth callback |
+| `App.js`, `Protected.js` | routes: `/` public view (or on to `/dashboard` when signed in), `/dashboard` the full app, `/callback` sign-in, `/signin` the older sign-in page |
+| `components/NavBar.js` | header, Sign in button (public view) or profile menu, left menu (role-aware, Dashboard group with Summary and Labs and Experiments, and the filter slot), the Deploy button and deploy sequence |
+| `components/SignIn.js` | sign-in page and the short sign-in messages |
 | `components/dashboard/DashboardPage.js` | Summary (`page="summary"`) and Labs and Experiments (`page="labs"`) |
-| `components/dashboard/DashboardFilters.js`, `DashboardLabs.js` | filters; labs table, Reported date and CSV |
+| `components/dashboard/DashboardFilters.js`, `DashboardLabs.js` | checkbox filters with counts; labs table, Reported date and CSV |
 | `components/ExperimentTable.js` | a lab's experiments, with a back button |
 | `components/search-box-component/*`, `SearchBox.js`, `ResultViewBox.js` | Lab Search and the descriptor editor |
 | `components/HostingInfoForm.js` | hosting request details when adding to the Deploy List |
@@ -617,14 +656,16 @@ database, never the live one.
 1. Create the component under `frontend/src/components/`.
 2. Add a view state in `Main.js` and render the component.
 3. Add a menu item in `NavBar.js` (`pages`), gated by role if needed, and
-   set the view in `goTo`.
+   set the view in `goTo`. The public view shows only the Dashboard group;
+   don't add a page to it unless it needs no sign-in.
 4. Use the existing layout classes.
 
 **Add an API endpoint:**
 
 1. Add a controller function in `backend/controllers/`.
 2. Register it in the matching `routes/` file with `requireRole` or
-   `requireAnyRole`.
+   `requireAnyRole`. Add to `routes/public.js` only data meant for anyone
+   with the link: read-only, and with no names or personal details.
 3. Put SQL in `db/`.
 4. Add a test in `backend/test/`.
 
@@ -651,6 +692,7 @@ database, never the live one.
 | Symptom | Likely cause and fix |
 |---|---|
 | "No access yet" after sign-in | the login isn't in `app_users` or is inactive; add or turn it on in Users |
+| The public view shows old numbers | the public data is kept for 60 seconds; reload after a minute |
 | `/healthz` returns 503 | the database is unreachable: check the connection settings, that the database project isn't paused, and the network (some networks block ports 5432 and 6543) |
 | A deploy fails during the build | a migration failed; the build log shows which file. Fix it with a new migration |
 | Create Repo shows "not set up yet" | the GitHub App ID or private key isn't set, or the App isn't installed |

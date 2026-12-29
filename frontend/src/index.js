@@ -3,7 +3,7 @@ import ReactDOM from "react-dom";
 import { BrowserRouter } from "react-router-dom";
 import axios from "axios";
 import App from "./App";
-import { BASE_URL, LOGIN_API, getAccessToken } from "./utils/config_data";
+import { BASE_URL, getAccessToken } from "./utils/config_data";
 
 const isApiCall = (config) => {
   const url = config && config.url;
@@ -23,13 +23,14 @@ axios.interceptors.request.use((config) => {
   return config;
 });
 
-// If the API says the sign-in is missing or expired, sign in again.
+// If the API says the sign-in is missing or expired, drop it and go back to
+// the public view, which has the Sign in button.
 axios.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401 && isApiCall(error.config)) {
       localStorage.removeItem("accessToken");
-      window.location.href = LOGIN_API;
+      window.location.href = "/";
     }
     return Promise.reject(error);
   }

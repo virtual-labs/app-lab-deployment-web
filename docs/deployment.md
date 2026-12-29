@@ -179,9 +179,12 @@ uninstall the App at any time.
 
 ## Dashboard and Labs and Experiments
 
-Two pages for every role, under **Dashboard** at the top of the menu
-(**Summary** and **Labs and Experiments**; select Dashboard to show or hide
-them), read from the `labs` table. Viewers and Reporters start on the Summary. Both pages have the same
+Two pages, under **Dashboard** at the top of the menu (**Summary** and
+**Labs and Experiments**; select Dashboard to show or hide them), read from
+the `labs` table. **Anyone with the link can see them without signing in**
+(read-only, from `GET /api/public/dashboard`, which has no names in it); the
+top bar then shows **Sign in with GitHub**. Every other page and API still
+needs a sign-in. Viewers and Reporters start on the Summary. Both pages have the same
 filters (search, institute, domain, phase), and a filter set on one page
 still applies on the other:
 

@@ -1,7 +1,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import axios from "axios";
-import { SEARCH_API } from "../../utils/config_data";
+import { SEARCH_API, PUBLIC_API } from "../../utils/config_data";
 import { phaseLabel, comparePhases } from "../../utils/phases";
 import { fyStart, fyLabel, fyShort, currentFyStart } from "../../utils/financialYear";
 import DashboardLabs from "./DashboardLabs";
@@ -63,6 +63,7 @@ function DashboardPage({
   filterSlot = null,
   summaryTab = "fy",
   setSummaryTab = () => {},
+  publicView = false,
 }) {
   const [labs, setLabs] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
@@ -70,11 +71,11 @@ function DashboardPage({
 
   React.useEffect(() => {
     axios
-      .get(`${SEARCH_API}/dashboard`)
+      .get(publicView ? `${PUBLIC_API}/dashboard` : `${SEARCH_API}/dashboard`)
       .then((response) => setLabs(response.data.labs || []))
       .catch((err) => setError((err.response && err.response.data && err.response.data.msg) || "Could not load the dashboard. Try reloading the page."))
       .finally(() => setLoading(false));
-  }, []);
+  }, [publicView]);
 
   const shownLabs = React.useMemo(() => filterLabs(labs, filters), [labs, filters]);
   const shownPhases = React.useMemo(
@@ -102,7 +103,7 @@ function DashboardPage({
           <h1 className="page-h">{page === "labs" ? "Labs and Experiments" : "Summary"}</h1>
           <p className="page-sub">
             {page === "labs"
-              ? `Every lab hosted on Virtual Labs${labs.length ? ` (${labs.length})` : ""}. Select a lab's experiment count to see its experiments.`
+              ? `Every lab hosted on Virtual Labs${labs.length ? ` (${labs.length})` : ""}. ${publicView ? "" : "Select a lab's experiment count to see its experiments."}`
               : "Labs and experiments hosted on Virtual Labs. Select a phase card or a row to see its labs."}
           </p>
         </div>
@@ -133,6 +134,7 @@ function DashboardPage({
           filtered={hasFilters(filters)}
           formatDate={formatDate}
           onLabChanged={updateLab}
+          publicView={publicView}
         />
       )}
     </div>

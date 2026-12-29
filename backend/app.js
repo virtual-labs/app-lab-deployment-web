@@ -17,6 +17,7 @@ const labRouter = require("./routes/lab");
 const userRouter = require("./routes/user");
 const adminRouter = require("./routes/admin");
 const reposRouter = require("./routes/repos");
+const publicRouter = require("./routes/public");
 
 // error handler
 const notFoundMiddleware = require("./middleware/not-found");
@@ -126,6 +127,8 @@ app.post("/auth/github/access_token", (req, res) => {
 });
 
 // routes: every /api call needs a signed-in GitHub user
+// The public Dashboard data: the only API open without signing in.
+app.use("/api/public", publicRouter);
 app.use("/api/lab", authenticate, labRouter);
 app.use("/api/user", authenticate, userRouter);
 app.use("/api/admin", authenticate, adminRouter);

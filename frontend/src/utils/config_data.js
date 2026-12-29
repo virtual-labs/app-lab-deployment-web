@@ -95,6 +95,8 @@ const USER_API = BASE_URL + "/api/user";
 const ADMIN_API = BASE_URL + "/api/admin";
 const REPOS_API = BASE_URL + "/api/repos";
 const LOGIN_API = BASE_URL + "/auth/github";
+// The public Dashboard data, open without signing in.
+const PUBLIC_API = BASE_URL + "/api/public";
 
 function useDescriptorSource() {
   const [descriptor, setDescriptor] = useState({});
@@ -215,6 +217,7 @@ export {
   ADMIN_API,
   REPOS_API,
   LOGIN_API,
+  PUBLIC_API,
   validateDate,
   validateURL,
   tableStyle,

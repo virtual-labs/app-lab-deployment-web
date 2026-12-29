@@ -9,7 +9,6 @@ import {
   SEARCH_API,
   DescriptorTemplateProvider,
   authHeaders,
-  LOGIN_API,
 } from "./utils/config_data";
 import { LabListProvider } from "./utils/useLabList";
 import { SearchListProvider } from "./utils/useSearchList";
@@ -26,7 +25,9 @@ import DashboardPage from "./components/dashboard/DashboardPage";
 import { NO_FILTERS } from "./components/dashboard/DashboardFilters";
 import { CurrentUserProvider } from "./utils/useCurrentUser";
 
-function Main() {
+// publicView: not signed in. Only Summary and Labs and Experiments, read-only,
+// with a Sign in button in the top bar.
+function Main({ publicView = false }) {
   const [present, setPresent] = useState(DEFAULT_SECTION);
   const [jsonData, setJsonData] = useState({});
   const [loading, setLoading] = useState(false);
@@ -36,7 +37,7 @@ function Main() {
   const [viewAnalytics, setViewAnalytics] = useState(false);
   const [viewUsers, setViewUsers] = useState(false);
   const [viewCreateRepo, setViewCreateRepo] = useState(false);
-  const [viewDashboard, setViewDashboard] = useState(false);
+  const [viewDashboard, setViewDashboard] = useState(publicView);
   const [viewLabs, setViewLabs] = useState(false);
   // Filters shared by the Dashboard and Labs and Experiments pages.
   const [dashFilters, setDashFilters] = useState(NO_FILTERS);
@@ -94,8 +95,8 @@ function Main() {
       setJsonData(response);
       setLoading(false);
     }
-    if (present.descriptorLink) fetchData();
-  }, [present]);
+    if (!publicView && present.descriptorLink) fetchData();
+  }, [present, publicView]);
 
   useEffect(() => {
     async function fetchData() {
@@ -112,9 +113,9 @@ function Main() {
         config
       );
       if (response.status === 401) {
-        // Sign-in missing or expired: sign in again.
+        // Sign-in missing or expired: back to the public view.
         localStorage.removeItem("accessToken");
-        window.location.href = LOGIN_API;
+        window.location.href = "/";
         return;
       }
       if (response.status === 403) {
@@ -133,8 +134,8 @@ function Main() {
       // Viewers and Reporters cannot deploy, so they start on the Dashboard.
       if (response.role === "viewer" || response.role === "reporter") setViewDashboard(true);
     }
-    fetchData();
-  }, []);
+    if (!publicView) fetchData();
+  }, [publicView]);
 
   if (accessError) return <NoAccess message={accessError} />;
 
@@ -162,6 +163,7 @@ function Main() {
                 viewLabs={viewLabs}
                 viewExpInfo={viewExpInfo}
                 filterSlotRef={setFilterSlot}
+                publicView={publicView}
               >
             {!viewExpInfo && viewDashboard && (
               <DashboardPage
@@ -172,10 +174,11 @@ function Main() {
                 filterSlot={filterSlot}
                 summaryTab={summaryTab}
                 setSummaryTab={setSummaryTab}
+                publicView={publicView}
               />
             )}
             {!viewExpInfo && !viewDashboard && viewLabs && (
-              <DashboardPage page="labs" filters={dashFilters} setFilters={setDashFilters} filterSlot={filterSlot} />
+              <DashboardPage page="labs" filters={dashFilters} setFilters={setDashFilters} filterSlot={filterSlot} publicView={publicView} />
             )}
             {!viewExpInfo && !viewDashboard && !viewLabs && viewUsers && <UsersPage />}
             {!viewExpInfo && !viewDashboard && !viewLabs && !viewUsers && viewCreateRepo && <CreateRepoPage />}
@@ -199,7 +202,7 @@ function Main() {
                 />
               ))}
             {!viewExpInfo && !viewDashboard && !viewLabs && !viewUsers && !viewCreateRepo && viewAnalytics && <AnalyticsComponent />}
-            {viewExpInfo && <ExperimentTable labName={labname} onBack={backToLabs} />}
+            {viewExpInfo && !publicView && <ExperimentTable labName={labname} onBack={backToLabs} />}
               </NavBar>
           </div>
         </DescriptorTemplateProvider>

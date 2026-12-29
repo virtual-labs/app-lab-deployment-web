@@ -39,14 +39,22 @@ The Lab Deployment tool is where the Virtual Labs team:
 
 ## 2. Signing in
 
-1. Open the tool's web address and choose **Sign in with GitHub**.
+**You don't need to sign in to look at the Dashboard.** Anyone with the
+tool's link sees **Summary** and **Labs and Experiments**, with the filters and
+CSV download. Without signing in, nothing can be changed, a lab's experiment
+list doesn't open, and the other pages are not shown.
+
+To use everything else:
+
+1. Choose **Sign in with GitHub** at the top right.
 2. GitHub asks you to approve the tool the first time. Approve it.
 3. You return to the tool, signed in. Your GitHub name and your role show at
    the top left of the page.
 
-You can only sign in if an Admin has added your GitHub username on the
-**Users** page. If you see **No access yet** after signing in, ask an Admin
-to add you.
+You get more than the public view only if an Admin has added your GitHub
+username on the **Users** page. If you see **No access yet** after signing
+in, ask an Admin to add you; **Sign out** on that page takes you back to the
+public view.
 
 To sign out, open the menu under your picture or initial at the top right and
 choose **Logout**.
@@ -56,18 +64,19 @@ choose **Logout**.
 Every user has one role. An Admin sets it on the Users page, and a change
 takes effect straight away.
 
-| What you can do | Viewer | Reporter | Deployer | Admin |
-|---|:---:|:---:|:---:|:---:|
-| See the Dashboard (Summary and Labs and Experiments) | ✓ | ✓ | ✓ | ✓ |
-| Search labs and read lab descriptors | ✓ | ✓ | ✓ | ✓ |
-| See Hosting Info | ✓ | ✓ | ✓ | ✓ |
-| Edit a lab's **Reported date** | | ✓ | | ✓ |
-| Edit and save lab descriptors | | | ✓ | ✓ |
-| Add labs, deploy labs, revert labs | | | ✓ | ✓ |
-| Create experiment and lab repositories | | | | ✓ |
-| Add users, change roles, turn access off | | | | ✓ |
+| What you can do | Not signed in | Viewer | Reporter | Deployer | Admin |
+|---|:---:|:---:|:---:|:---:|:---:|
+| See Summary and Labs and Experiments | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Open a lab's experiment list | | ✓ | ✓ | ✓ | ✓ |
+| Search labs and read lab descriptors | | ✓ | ✓ | ✓ | ✓ |
+| See Hosting Info | | ✓ | ✓ | ✓ | ✓ |
+| Edit a lab's **Reported date** | | | ✓ | | ✓ |
+| Edit and save lab descriptors | | | | ✓ | ✓ |
+| Add labs, deploy labs, revert labs | | | | ✓ | ✓ |
+| Create experiment and lab repositories | | | | | ✓ |
+| Add users, change roles, turn access off | | | | | ✓ |
 
-After signing in, Viewers and Reporters start on the Dashboard; Deployers and
+After signing in, Viewers and Reporters start on the Summary; Deployers and
 Admins start on Lab Search.
 
 ## 4. Finding your way around
@@ -82,7 +91,8 @@ allows.
 - **Deploy List** (Deployers and Admins). The number beside it shows how many
   labs are waiting in the list.
 - **Hosting Info**
-- **Admin** section (Admins only): **Create Repo** and **Users**
+- **Create Repo** (Admins)
+- **Admin** section (Admins only): **Users**
 
 **Collapse menu** at the bottom of the menu shrinks it to icons, which leaves
 more room for wide tables. Hover over an icon to see its name. On a narrow
@@ -91,37 +101,48 @@ screen the menu is always shown as icons.
 While a deployment is running, the other pages are locked until it finishes,
 and the menu shows **Deployment in progress**.
 
+### Dashboard filters
+
+On Summary and Labs and Experiments, the **Filters** panel sits in the left
+menu, under the Dashboard pages. (If the menu is collapsed, the Dashboard
+items are closed, or the screen is narrow, the same filters show at the top of
+the page instead.)
+
+- **Search labs**: text in the lab, repository, institute or domain name.
+- **Institute**, **Domain** and **Phase**: tick one or more boxes. The number
+  beside each option is how many labs it would show with the other filters
+  you've set. Long lists show the first six; **+ N more** shows the rest, and
+  each has its own search box. Select a heading to open or close it.
+- The panel shows how many labs match, and **Clear all** resets everything.
+
+The filters are shared by both pages: what you set on one still applies on
+the other. Every figure and table follows them.
+
 ## 5. Dashboard: Summary
 
 The Summary gives the overall picture of what is hosted.
 
-**Filters** (at the top): search text, Institute, Domain and Phase. Every
-figure on the page follows the filters. The filter heading shows how many labs
-match, and **Clear filters** resets them. The filters are shared with the Labs
-and Experiments page, so a filter set on one page still applies on the other.
+At the top, the **totals**: labs hosted, experiments, institutes, domains,
+and the date of the last hosting. Below them, four tabs:
 
-What the page shows:
-
-- **Totals**: labs hosted, experiments, institutes, domains, and the date of
-  the last hosting.
-- **Labs by phase**: one card per phase with its labs, experiments and share
-  of all labs. A new phase (for example Phase 4) appears by itself.
 - **Financial Year wise summary**: labs and experiments developed in each
   financial year (April to March), counted by each lab's First Hosted Date.
   Labs without a recorded date are counted in a **not recorded yet** row, so
   the total always matches the number of hosted labs.
-- **Institute-wise** and **Domain-wise** tables: labs, experiments and labs
-  per phase.
+- **Labs by phase**: one card per phase with its labs, experiments and share
+  of all labs. A new phase (for example Phase 4) appears by itself.
+- **Institute-wise hosted summary** and **Domain-wise hosted summary**: labs,
+  experiments and labs per phase.
 
-**Tip:** select a phase card or a row in the institute or domain table to open
-Labs and Experiments filtered to it.
+The page remembers the tab you last opened.
+
+**Tip:** select a phase card, or a row in the institute or domain table, to
+open Labs and Experiments filtered to it.
 
 ## 6. Dashboard: Labs and Experiments
 
-This page lists every hosted lab.
+This page lists every hosted lab, following the filters.
 
-- The same **filters**, **totals** and **Labs by phase** cards as the
-  Summary. Selecting a phase card filters the list to that phase.
 - The **Hosted labs** table: S. No, Lab, Institute, Domain, Phase,
   Experiments, First hosted, Last updated, Reported date and Version.
   - Select a column heading to sort by it.
@@ -132,7 +153,7 @@ This page lists every hosted lab.
 
 ### Seeing a lab's experiments
 
-Select the number in a lab's **Experiments** column. The page lists the
+Signed in, select the number in a lab's **Experiments** column. The page lists the
 experiments deployed in that lab. Use **← Back to Labs and Experiments** to
 return; your filters are kept.
 
@@ -366,7 +387,8 @@ remove or turn off your own account.
 ## 13. Questions and problems
 
 **"No access yet" after signing in.** Your GitHub username isn't on
-the Users page, or your access was turned off. Ask an Admin.
+the Users page, or your access was turned off. Ask an Admin. You can still
+see the Dashboard without signing in.
 
 **I can't see a page or button.** Your role doesn't include it; see
 [Roles](#3-roles-who-can-do-what).
@@ -387,5 +409,5 @@ then choose **Set up Pages**.
 **Create Repo says the limit is reached.** The page shows when you can
 create the next repository.
 
-**The numbers look wrong.** Check whether a filter is set; the filter heading
-shows how many labs are included, and **Clear filters** resets them.
+**The numbers look wrong.** Check whether a filter is set; the Filters panel
+shows how many labs are included, and **Clear all** resets them.
