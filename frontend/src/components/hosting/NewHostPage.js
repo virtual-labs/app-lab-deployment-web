@@ -26,7 +26,8 @@ const DETAILS = [
   ["descriptorURL", "Descriptor"],
 ];
 
-function NewHostPage({ onOpenQueue }) {
+// title and intro replace the page's heading (Host New Lab's second step).
+function NewHostPage({ onOpenQueue, title, intro }) {
   const [link, setLink] = React.useState("");
   const [lab, setLab] = React.useState(null);
   const [loading, setLoading] = React.useState(false);
@@ -81,7 +82,7 @@ function NewHostPage({ onOpenQueue }) {
         setSaved(match);
         setMessage({ kind: "ok", text: response.data.message || "Lab added." });
       } else {
-        setMessage({ kind: "warn", text: "The lab was added, but it couldn't be read back. Find it in Update a hosted lab to deploy it." });
+        setMessage({ kind: "warn", text: "The lab was added, but it couldn't be read back. Find it in Rehost Lab to deploy it." });
       }
     } catch (error) {
       setMessage({ kind: "error", text: `Couldn't add the lab: ${errorText(error)}` });
@@ -122,11 +123,12 @@ function NewHostPage({ onOpenQueue }) {
       )}
       <div className="flex flex-col gap-5 px-6 pt-5 pb-10">
         <div>
-          <h1 className="page-h">Host a new lab</h1>
+          <h1 className="page-h">{title || "Host a new lab"}</h1>
           <p className="page-sub">
             For a lab that has never been hosted. Its details come from the lab-descriptor.json in its repository.
           </p>
         </div>
+        {intro}
 
         <section className="vl-section">
           <div className="vl-section-head">

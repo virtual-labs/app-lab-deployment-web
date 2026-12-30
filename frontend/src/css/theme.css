@@ -2218,3 +2218,134 @@ table.min-w-full td {
   text-align: left;
   word-break: break-all;
 }
+
+/* The filters in the left menu take the menu's navy, not a white card. */
+.facets.side {
+  border-color: rgba(255, 255, 255, 0.12);
+  background-color: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.facets.side .facets-head h2 {
+  color: #ffffff;
+  font-size: 14px;
+}
+
+.facets.side .facets-count {
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.facets.side .facet {
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+.facets.side .facet-head {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.facets.side .facet-chevron,
+.facets.side .facet-count,
+.facets.side .facet-none {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.facets.side .facet-option.empty .facet-label,
+.facets.side .facet-option.empty .facet-count {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.facets.side .facet-search {
+  border-color: rgba(255, 255, 255, 0.18);
+  background-color: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.facets.side .facet-search:focus-within {
+  border-color: rgba(255, 255, 255, 0.5);
+  box-shadow: none;
+}
+
+.facets.side .facet-search input {
+  color: #ffffff;
+}
+
+.facets.side .facet-search input::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.facets.side .facet-option input {
+  accent-color: #5d7ea8;
+}
+
+.facets.side .facets-clear,
+.facets.side .facet-more {
+  color: #a9c2e0;
+}
+
+.facets.side .facet-badge {
+  border-color: rgba(255, 255, 255, 0.25);
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+/* Host New Lab: the two steps */
+.host-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.host-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 6px;
+  border: 1px solid var(--vl-border);
+  border-radius: 20px;
+  background-color: var(--vl-surface);
+  color: var(--vl-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.host-step:hover:not(:disabled) {
+  border-color: var(--vl-sec-border);
+  color: var(--vl-text);
+}
+
+.host-step:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.host-step.on {
+  border-color: var(--vl-navy);
+  color: var(--vl-navy);
+}
+
+.host-step-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: var(--vl-border);
+  color: var(--vl-text);
+  font-size: 12px;
+}
+
+.host-step.on .host-step-n {
+  background-color: var(--vl-navy);
+  color: #ffffff;
+}
+
+.host-next-text {
+  margin: 0;
+  color: var(--vl-text);
+  font-size: 14px;
+}

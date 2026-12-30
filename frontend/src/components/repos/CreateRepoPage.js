@@ -101,12 +101,22 @@ const PAGE_TEXT = {
   },
 };
 
-function CreateRepoPage({ mode = "experiment", onOpenHistory }) {
+// title, intro and footer replace the page's own heading and add a part after
+// the form (Host New Lab uses them for its first step).
+function CreateRepoPage({ mode = "experiment", onOpenHistory, title, intro, footer }) {
   if (mode === "history") return <RepositoriesCreated />;
-  return <OnboardingForm kind={mode === "lab" ? "lab" : "experiment"} onOpenHistory={onOpenHistory} />;
+  return (
+    <OnboardingForm
+      kind={mode === "lab" ? "lab" : "experiment"}
+      onOpenHistory={onOpenHistory}
+      title={title}
+      intro={intro}
+      footer={footer}
+    />
+  );
 }
 
-function OnboardingForm({ kind, onOpenHistory }) {
+function OnboardingForm({ kind, onOpenHistory, title, intro, footer }) {
   const [status, setStatus] = React.useState(null);
   const [options, setOptions] = React.useState({ institutes: [] });
   const [loading, setLoading] = React.useState(true);
@@ -137,9 +147,10 @@ function OnboardingForm({ kind, onOpenHistory }) {
     <div className="flex flex-1 flex-col overflow-auto">
       <div className="flex flex-col gap-5 px-6 pt-5 pb-10">
         <div>
-          <h1 className="page-h">{text.title}</h1>
+          <h1 className="page-h">{title || text.title}</h1>
           <p className="page-sub">{text.sub(status)}</p>
         </div>
+        {intro}
 
         {loadError && (
           <div role="status" className="vl-message error">
@@ -158,13 +169,15 @@ function OnboardingForm({ kind, onOpenHistory }) {
         {kind === "experiment" && !loading && <ExperimentForm status={status} options={options} onCreated={onCreated} />}
         {kind === "lab" && !loading && <LabRepoForm status={status} onCreated={onCreated} />}
 
+        {footer}
+
         {(created || kind === "experiment") && (
           <p className="repo-hint">
             {kind === "experiment"
               ? "Every repository created, and GitHub Pages for the ones still waiting, are in "
               : "Every repository created is listed in "}
             <button type="button" className="table-link" onClick={onOpenHistory}>
-              Reports › Repositories created
+              Reports › Onboarding History
             </button>
             .
           </p>
@@ -193,7 +206,7 @@ function RepositoriesCreated() {
   return (
     <div className="flex flex-1 flex-col overflow-auto">
       <div className="flex flex-col gap-2 px-6 pt-5">
-        <h1 className="page-h">Repositories created</h1>
+        <h1 className="page-h">Onboarding History</h1>
         <p className="page-sub">
           Every experiment and lab repository requested from this app, newest first, including failed attempts.
         </p>

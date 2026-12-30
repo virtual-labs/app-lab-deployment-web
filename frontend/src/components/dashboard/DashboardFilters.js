@@ -138,7 +138,8 @@ function Facet({ facet, labs, filters, setFilters, open, onToggle, idPrefix }) {
 // side: drawn in the left menu; otherwise at the top of the page, with the
 // filters side by side.
 function DashboardFilters({ labs, filters, setFilters, shown, side = false }) {
-  const [open, setOpen] = React.useState({ institute: true, domain: true, phase: true });
+  // Every filter starts closed; a ticked one shows its count on the heading.
+  const [open, setOpen] = React.useState({ institute: false, domain: false, phase: false });
   const filtered = hasFilters(filters);
   const idPrefix = side ? "side-facet" : "page-facet";
 

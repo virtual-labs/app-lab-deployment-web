@@ -12,7 +12,7 @@ import {
 } from "./utils/config_data";
 import { LabListProvider } from "./utils/useLabList";
 import { SearchListProvider } from "./utils/useSearchList";
-import NewHostPage from "./components/hosting/NewHostPage";
+import HostNewLabPage from "./components/hosting/HostNewLabPage";
 import DeployTable from "./components/DeployTable";
 import { useDeployLabList } from "./utils/useLabList";
 import { USER_API } from "./utils/config_data";
@@ -161,7 +161,13 @@ function Main({ publicView = false }) {
             {shown === "experiments" && !publicView && <ExperimentTable labName={labname} onBack={backToLabs} />}
             {shown === "onboard-exp" && <CreateRepoPage mode="experiment" onOpenHistory={() => setPage("report-repos")} />}
             {shown === "onboard-lab" && <CreateRepoPage mode="lab" onOpenHistory={() => setPage("report-repos")} />}
-            {shown === "host-new" && <NewHostPage onOpenQueue={() => setPage("queue")} />}
+            {shown === "host-new" && (
+              <HostNewLabPage
+                isAdmin={userInfo.role === "admin"}
+                onOpenQueue={() => setPage("queue")}
+                onOpenHistory={() => setPage("report-repos")}
+              />
+            )}
             {shown === "host-update" && (
               <LabComponent
                 {...{
@@ -231,17 +237,17 @@ const DeployLabComponent = ({ onAddLabs }) => {
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       <div className="px-6 pt-5 pb-3">
-        <h1 className="page-h">Deploy queue</h1>
+        <h1 className="page-h">Deploy Queue</h1>
         <p className="page-sub">
           {deployLabList.length === 0 ? (
             <>
               No labs waiting. Add labs from{" "}
               <button type="button" className="table-link" onClick={() => onAddLabs("host-new")}>
-                Host a new lab
+                Host New Lab
               </button>{" "}
               or{" "}
               <button type="button" className="table-link" onClick={() => onAddLabs("host-update")}>
-                Update a hosted lab
+                Rehost Lab
               </button>
               .
             </>
@@ -265,12 +271,12 @@ const LabComponent = ({
   present,
   setLoading,
 }) => {
-  // Hosting > Update a hosted lab: find a hosted lab, check or edit its
+  // Rehost Lab: find a hosted lab, check or edit its
   // descriptor, and add it to the deploy queue (to redeploy or revert).
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       <div className="px-6 pt-5 pb-3">
-        <h1 className="page-h">Update a hosted lab</h1>
+        <h1 className="page-h">Rehost Lab</h1>
         <p className="page-sub">
           Find a lab, check its descriptor, and add it to the deploy queue to deploy its latest content or revert it.
         </p>

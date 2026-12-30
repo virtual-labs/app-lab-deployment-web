@@ -162,8 +162,8 @@ const NavBar = ({ page, setPage, userInfo, viewExpInfo, filterSlotRef, publicVie
       lab.status === "waiting";
   });
 
-  // The left menu. A group opens its first page when selected, and shows its
-  // pages while one of them is open.
+  // The left menu. A group stays open until it is closed: selecting a closed
+  // group opens it and its first page; selecting an open one closes it.
   const pages = [
     {
       key: "dashboard-group",
@@ -176,36 +176,29 @@ const NavBar = ({ page, setPage, userInfo, viewExpInfo, filterSlotRef, publicVie
     },
     isAdmin && {
       key: "onboarding-group",
-      label: "Onboarding",
+      label: "Onboard Lab",
       icon: <RepoIcon />,
       children: [
         { key: "onboard-exp", label: "Experiment repos", icon: <FlaskIcon /> },
         { key: "onboard-lab", label: "Lab repository", icon: <BookIcon /> },
       ],
     },
+    canDeploy && { key: "host-new", label: "Host New Lab", icon: <PlusIcon /> },
+    canDeploy && { key: "host-update", label: "Rehost Lab", icon: <RefreshIcon /> },
     canDeploy && {
-      key: "hosting-group",
-      label: "Hosting",
-      icon: <ServerIcon />,
-      children: [
-        { key: "host-new", label: "Host a new lab", icon: <PlusIcon /> },
-        { key: "host-update", label: "Update a hosted lab", icon: <RefreshIcon /> },
-      ],
+      key: "queue",
+      label: "View Deploy Queue",
+      icon: <RocketIcon size={20} />,
+      count: deployLabList.length,
     },
     isAdmin && {
       key: "reports-group",
       label: "Reports",
       icon: <ReportIcon />,
       children: [
-        { key: "report-repos", label: "Repositories created", icon: <RepoIcon /> },
+        { key: "report-repos", label: "Onboarding History", icon: <RepoIcon /> },
         { key: "report-hosting", label: "Hosting history", icon: <HistoryIcon /> },
       ],
-    },
-    canDeploy && {
-      key: "queue",
-      label: "Deploy queue",
-      icon: <RocketIcon size={20} />,
-      count: deployLabList.length,
     },
     isAdmin && { key: "users", label: "Users", icon: <UsersIcon />, group: "Admin" },
   ]
@@ -242,6 +235,27 @@ const NavBar = ({ page, setPage, userInfo, viewExpInfo, filterSlotRef, publicVie
 
   const inHosting = currentPage === "host-new" || currentPage === "host-update";
 
+  // Open groups. The group of the page shown always opens; the others keep
+  // whatever the user chose.
+  const groupOf = (key) => pages.find((p) => p.children && p.children.some((c) => c.key === key))?.key;
+  const [openGroups, setOpenGroups] = React.useState(() => new Set([groupOf(currentPage)].filter(Boolean)));
+  const currentGroup = groupOf(currentPage);
+  React.useEffect(() => {
+    if (currentGroup) setOpenGroups((open) => (open.has(currentGroup) ? open : new Set([...open, currentGroup])));
+  }, [currentGroup]);
+  const toggleGroup = (group) => {
+    if (openGroups.has(group.key)) {
+      setOpenGroups((open) => {
+        const next = new Set(open);
+        next.delete(group.key);
+        return next;
+      });
+    } else {
+      setOpenGroups((open) => new Set([...open, group.key]));
+      if (!group.children.some((c) => c.key === currentPage)) goTo(group.children[0].key);
+    }
+  };
+
   const logout = () => {
     const conf = window.confirm("Are you sure you want to logout?");
     if (conf) {
@@ -276,7 +290,7 @@ const NavBar = ({ page, setPage, userInfo, viewExpInfo, filterSlotRef, publicVie
           {inHosting && (
             <button className="btn-ghost" onClick={() => goTo("queue")}>
               <RocketIcon />
-              Deploy queue{deployLabList.length > 0 && <span className="vl-queue-count">{deployLabList.length}</span>}
+              View Deploy Queue{deployLabList.length > 0 && <span className="vl-queue-count">{deployLabList.length}</span>}
             </button>
           )}
           {currentPage === "queue" && deployLabList.length > 0 && (
@@ -307,21 +321,24 @@ const NavBar = ({ page, setPage, userInfo, viewExpInfo, filterSlotRef, publicVie
                 const childActive = p.children.some((c) => c.key === currentPage);
                 return (
                   <div key={p.key} className="vl-sidenav-parent-wrap">
-                    {/* A group opens its first page, and its pages show while
-                        one of them is open (the Dashboard's filters with them).
-                        Collapsed, every page shows as an icon. */}
+                    {/* A group stays open until the user closes it. Collapsed,
+                        every page shows as an icon. */}
                     {!collapsed && (
                       <button
                         className={`vl-sidenav-item vl-sidenav-parent ${childActive ? "has-active" : ""}`}
-                        disabled={isDeploying && !childActive}
+                        aria-expanded={openGroups.has(p.key)}
+                        disabled={isDeploying && !childActive && !openGroups.has(p.key)}
                         title={isDeploying && !childActive ? "A deployment is running: other pages open when it finishes" : undefined}
-                        onClick={() => goTo(p.children[0].key)}
+                        onClick={() => toggleGroup(p)}
                       >
                         <span className="vl-sidenav-icon">{p.icon}</span>
                         <span className="vl-sidenav-label">{p.label}</span>
+                        <span className={`vl-sidenav-caret ${openGroups.has(p.key) ? "open" : ""}`} aria-hidden="true">
+                          <CaretIcon />
+                        </span>
                       </button>
                     )}
-                    {(collapsed || childActive) &&
+                    {(collapsed || openGroups.has(p.key)) &&
                       p.children.map((c) => {
                         const active = c.key === currentPage;
                         const locked = isDeploying && !active;
@@ -526,14 +543,6 @@ const DashboardIcon = () => (
   </Icon>
 );
 
-const ServerIcon = () => (
-  <Icon>
-    <rect x="3" y="4" width="18" height="7" rx="1.5" />
-    <rect x="3" y="13" width="18" height="7" rx="1.5" />
-    <path d="M7 7.5h.01M7 16.5h.01" />
-  </Icon>
-);
-
 const UsersIcon = () => (
   <Icon>
     <circle cx="9" cy="8" r="3.5" />
@@ -554,6 +563,12 @@ const CollapseIcon = ({ flipped }) => (
       <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" />
     </g>
   </Icon>
+);
+
+const CaretIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M6 9l6 6 6-6" />
+  </svg>
 );
 
 const FlaskIcon = () => (
