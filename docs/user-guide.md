@@ -89,6 +89,7 @@ allows.
   how many labs are waiting.
 - **Reports** (Admins): **Onboarding History** and **Hosting history**
 - **Admin** section (Admins only): **Users**
+- **Help** (everyone, signed in or not): opens this guide
 
 Dashboard and Reports are groups. Selecting a closed group opens
 it and its first page; it then stays open, whatever else you open, until you

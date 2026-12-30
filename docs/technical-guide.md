@@ -499,6 +499,7 @@ The menu, in order:
 | View Deploy Queue | (one page) | deployer |
 | Reports (group) | Onboarding History, Hosting history | admin |
 | Admin | Users | admin |
+| Help | the User Guide | everyone, signed in or not |
 
 Groups stay open until the user closes them (`openGroups` in `NavBar.js`):
 selecting a closed group opens it and its first page; selecting an open group
@@ -527,6 +528,7 @@ the queue page has the Deploy button.
 | `components/repos/LabRepoForm.js` | the lab repository form |
 | `components/AddLab.js` | the old Add lab pop-up; no longer used (replaced by `NewHostPage.js`) |
 | `components/UsersPage.js` | Users |
+| `components/HelpPage.js` | Help: shows the User Guide. `scripts/copy-help.js` copies `docs/user-guide.md` to `public/help/` before `npm start` and `npm run build` (the copy is git-ignored); the page renders it with `marked`, with GitHub-style heading ids so the contents links work, and links to other docs open on GitHub |
 | `utils/config_data.js` | API base paths (`SEARCH_API`, `ADMIN_API`, `REPOS_API`), schema and workflow config loaders, table styles |
 | `utils/useCurrentUser.js` | signed-in user and role helpers |
 | `utils/useLabList.js`, `useSearchList.js` | deploy queue and search state |
@@ -683,6 +685,9 @@ database, never the live one.
   permission or a new setting.
 
 ## 17. Common changes: how to
+
+**Change the User Guide:** edit `docs/user-guide.md`; the Help page shows it
+after the next build.
 
 **Add a page:**
 

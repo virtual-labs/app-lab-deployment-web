@@ -195,10 +195,12 @@ const NavBar = ({ page, setPage, userInfo, viewExpInfo, filterSlotRef, publicVie
       ],
     },
     isAdmin && { key: "users", label: "Users", icon: <UsersIcon />, group: "Admin" },
+    // The User Guide, for everyone.
+    { key: "help", label: "Help", icon: <HelpIcon />, group: "Help" },
   ]
     .filter(Boolean)
-    // Not signed in: only the Dashboard's two pages.
-    .filter((p) => !publicView || p.key === "dashboard-group");
+    // Not signed in: only the Dashboard's two pages and Help.
+    .filter((p) => !publicView || p.key === "dashboard-group" || p.key === "help");
 
   const [collapsed, setCollapsed] = React.useState(() => {
     try {
@@ -556,6 +558,14 @@ const CollapseIcon = ({ flipped }) => (
     <g transform={flipped ? "rotate(180 12 12)" : undefined}>
       <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" />
     </g>
+  </Icon>
+);
+
+const HelpIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6" />
+    <path d="M12 17h.01" />
   </Icon>
 );
 

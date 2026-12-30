@@ -210,7 +210,7 @@ function UsersPage() {
           />
         </div>
       <div className="vl-section-body flush vl-table-wrap">
-        <table className="w-full text-left users-table">
+        <table className="w-full text-left users-table users-list">
           <thead>
             <tr>
               <th>User</th>

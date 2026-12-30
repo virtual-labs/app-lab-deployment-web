@@ -13,6 +13,7 @@ import {
 import { LabListProvider } from "./utils/useLabList";
 import { SearchListProvider } from "./utils/useSearchList";
 import HostNewLabPage from "./components/hosting/HostNewLabPage";
+import HelpPage from "./components/HelpPage";
 import DeployTable from "./components/DeployTable";
 import { useDeployLabList } from "./utils/useLabList";
 import { USER_API } from "./utils/config_data";
@@ -182,6 +183,7 @@ function Main({ publicView = false }) {
             {shown === "report-repos" && <CreateRepoPage mode="history" />}
             {shown === "report-hosting" && <AnalyticsComponent />}
             {shown === "users" && <UsersPage />}
+            {shown === "help" && <HelpPage />}
               </NavBar>
           </div>
         </DescriptorTemplateProvider>
@@ -220,6 +222,7 @@ const PAGE_ROLES = {
   "report-repos": "admin",
   "report-hosting": "admin",
   users: "admin",
+  help: null,
 };
 const RANK = { viewer: 1, reporter: 1, deployer: 2, admin: 3 };
 const canOpen = (page, role) => {

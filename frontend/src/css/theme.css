@@ -2349,3 +2349,141 @@ table.min-w-full td {
   color: var(--vl-text);
   font-size: 14px;
 }
+
+/* Users page: columns read left to right, unlike the centred tables. */
+.users-table.users-list th,
+.users-table.users-list td {
+  text-align: left;
+}
+
+.users-table.users-list td > .flex,
+.users-table.users-list td > div[class*="flex"],
+.users-table.users-list td > span[class*="flex"] {
+  justify-content: flex-start;
+}
+
+/* Help: the User Guide */
+.help-doc {
+  max-width: 860px;
+  color: var(--vl-text);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.help-doc h1 {
+  margin: 0 0 12px;
+  color: var(--vl-navy);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.help-doc h2 {
+  margin: 36px 0 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--vl-border);
+  color: var(--vl-navy);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.35;
+  scroll-margin-top: 12px;
+}
+
+.help-doc h3 {
+  margin: 24px 0 8px;
+  color: var(--vl-navy);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  scroll-margin-top: 12px;
+}
+
+.help-doc p {
+  margin: 0 0 12px;
+}
+
+.help-doc ul,
+.help-doc ol {
+  margin: 0 0 12px;
+  padding-left: 24px;
+}
+
+.help-doc ul {
+  list-style: disc;
+}
+
+.help-doc ol {
+  list-style: decimal;
+}
+
+.help-doc li {
+  margin: 3px 0;
+}
+
+.help-doc li > ul,
+.help-doc li > ol {
+  margin: 4px 0;
+}
+
+.help-doc a {
+  color: #1f6fb2;
+  text-decoration: underline;
+}
+
+.help-doc code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background-color: var(--vl-page);
+  font-size: 13px;
+}
+
+.help-doc pre {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background-color: var(--vl-page);
+}
+
+.help-doc pre code {
+  padding: 0;
+}
+
+.help-doc hr {
+  margin: 20px 0;
+  border: 0;
+  border-top: 1px solid var(--vl-border);
+}
+
+.help-doc table {
+  margin: 0 0 14px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.help-doc th,
+.help-doc td {
+  padding: 7px 12px;
+  border: 1px solid var(--vl-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.help-doc th {
+  background-color: var(--vl-page);
+  color: var(--vl-navy);
+}
+
+.help-doc td[align="center"],
+.help-doc th[align="center"] {
+  text-align: center;
+}
+
+.help-doc strong {
+  font-weight: 700;
+}
+
+.help-doc hr + h2 {
+  padding-top: 0;
+  border-top: 0;
+}
