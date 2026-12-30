@@ -499,7 +499,7 @@ The menu, in order:
 | View Deploy Queue | (one page) | deployer |
 | Reports (group) | Onboarding History, Hosting history | admin |
 | Admin | Users | admin |
-| Help | the User Guide | everyone, signed in or not |
+| Help | the User Guide | everyone signed in |
 
 Groups stay open until the user closes them (`openGroups` in `NavBar.js`):
 selecting a closed group opens it and its first page; selecting an open group
@@ -524,7 +524,7 @@ the queue page has the Deploy button.
 | `components/HostingInfoForm.js` | hosting request details when adding to the deploy queue |
 | `components/DeployTable.js` | deploy queue table |
 | `components/AnalyticsTable.js` | Reports › Hosting history |
-| `components/repos/CreateRepoPage.js` | `mode="experiment"`: Onboard Lab; `mode="lab"`: Host New Lab step 1; `mode="history"`: Reports › Onboarding History |
+| `components/repos/CreateRepoPage.js` | `mode="experiment"`: Onboard Lab, with a "Waiting for GitHub Pages" table under the form (experiment repositories created but without Pages; a row leaves it once Pages is set up); `mode="lab"`: Host New Lab step 1; `mode="history"`: Reports › Onboarding History |
 | `components/repos/LabRepoForm.js` | the lab repository form |
 | `components/AddLab.js` | the old Add lab pop-up; no longer used (replaced by `NewHostPage.js`) |
 | `components/UsersPage.js` | Users |

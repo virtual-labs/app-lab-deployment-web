@@ -68,6 +68,7 @@ takes effect straight away.
 |---|:---:|:---:|:---:|:---:|:---:|
 | See Summary and Labs and Experiments | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Open a lab's experiment list | | ✓ | ✓ | ✓ | ✓ |
+| Read this guide (Help) | | ✓ | ✓ | ✓ | ✓ |
 | Edit a lab's **Reported date** | | | ✓ | | ✓ |
 | Host New Lab, Rehost Lab, View Deploy Queue: add, deploy and revert labs; edit descriptors | | | | ✓ | ✓ |
 | Onboard Lab (experiment repositories) and Host New Lab step 1 (lab repository) | | | | | ✓ |
@@ -89,7 +90,7 @@ allows.
   how many labs are waiting.
 - **Reports** (Admins): **Onboarding History** and **Hosting history**
 - **Admin** section (Admins only): **Users**
-- **Help** (everyone, signed in or not): opens this guide
+- **Help** (everyone signed in): opens this guide
 
 Dashboard and Reports are groups. Selecting a closed group opens
 it and its first page; it then stays open, whatever else you open, until you
@@ -224,9 +225,12 @@ experiment repositories.
 **GitHub Pages:** the website is published from the `gh-pages` branch, which
 GitHub Actions creates the first time the template's workflow runs. If the
 branch is ready when the repository is created, Pages is switched on straight
-away. Otherwise, a few minutes later open **Reports › Onboarding History** and
-choose **Set up Pages** on the repository's row, or **Set up Pages for N
-waiting** for all of them.
+away. Otherwise, it waits in the **Waiting for GitHub Pages** table under the form
+on Onboard Lab. A few minutes later, choose **Set up Pages** on its row, or
+**Set up Pages for N waiting** for all of them. If the branch isn't there yet,
+the row says so; try again later. Once Pages is set up, the repository leaves
+this table and is listed in **Reports › Onboarding History** (with every other
+repository created).
 
 **Draft comment for the issue:** after a list is created, the page shows a
 draft comment with the experiment names and repository links. You can edit

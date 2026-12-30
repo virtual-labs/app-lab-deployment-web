@@ -222,7 +222,7 @@ const PAGE_ROLES = {
   "report-repos": "admin",
   "report-hosting": "admin",
   users: "admin",
-  help: null,
+  help: "viewer",
 };
 const RANK = { viewer: 1, reporter: 1, deployer: 2, admin: 3 };
 const canOpen = (page, role) => {

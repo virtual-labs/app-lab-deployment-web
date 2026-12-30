@@ -122,6 +122,22 @@ function OnboardingForm({ kind, onOpenHistory, title, intro, footer }) {
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState("");
   const [created, setCreated] = React.useState(false);
+  // Experiment repositories still waiting for GitHub Pages.
+  const [requests, setRequests] = React.useState([]);
+  const [requestsLoading, setRequestsLoading] = React.useState(kind === "experiment");
+  const [done, setDone] = React.useState([]);
+
+  const loadRequests = React.useCallback(async () => {
+    if (kind !== "experiment") return;
+    const response = await axios.get(`${REPOS_API}/requests`);
+    setRequests(response.data.requests || []);
+  }, [kind]);
+
+  React.useEffect(() => {
+    loadRequests()
+      .catch(() => {})
+      .finally(() => setRequestsLoading(false));
+  }, [loadRequests]);
 
   React.useEffect(() => {
     (async () => {
@@ -137,10 +153,12 @@ function OnboardingForm({ kind, onOpenHistory, title, intro, footer }) {
     })();
   }, []);
 
-  // The forms report each creation; the full record is in Reports.
+  // Each creation adds its repository to the waiting list below the form;
+  // the full record is in Reports.
   const onCreated = React.useCallback(async () => {
     setCreated(true);
-  }, []);
+    await loadRequests().catch(() => {});
+  }, [loadRequests]);
 
   const text = PAGE_TEXT[kind];
   return (
@@ -171,10 +189,33 @@ function OnboardingForm({ kind, onOpenHistory, title, intro, footer }) {
 
         {footer}
 
+        {kind === "experiment" && (
+          <div className="flex flex-col gap-3">
+            {done.length > 0 && (
+              <div role="status" className="vl-message ok">
+                GitHub Pages set up for {done.join(", ")}. {done.length > 1 ? "They are" : "It is"} now listed only in{" "}
+                <button type="button" className="table-link" onClick={onOpenHistory}>
+                  Reports › Onboarding History
+                </button>
+                .
+              </div>
+            )}
+            <History
+              title="Waiting for GitHub Pages"
+              requests={requests.filter(waitingForPages)}
+              loading={requestsLoading}
+              onChanged={loadRequests}
+              onPagesDone={(r) => setDone((d) => (d.includes(r.repoName) ? d : [...d, r.repoName]))}
+              emptyText="No repositories are waiting for GitHub Pages. Repositories you create appear here until their Pages is set up."
+              className=""
+            />
+          </div>
+        )}
+
         {(created || kind === "experiment") && (
           <p className="repo-hint">
             {kind === "experiment"
-              ? "Every repository created, and GitHub Pages for the ones still waiting, are in "
+              ? "GitHub Actions makes a new repository's gh-pages branch a few minutes after it is created; then select Set up Pages above. Every repository created is listed in "
               : "Every repository created is listed in "}
             <button type="button" className="table-link" onClick={onOpenHistory}>
               Reports › Onboarding History
@@ -828,20 +869,24 @@ function ExperimentForm({ status, options, onCreated }) {
   );
 }
 
-function History({ requests, loading, onChanged }) {
+// The table of requests. Reports shows every request; Onboard Lab shows only
+// the experiment repositories still waiting for GitHub Pages (pending), and a
+// row leaves it once its Pages is set up.
+const waitingForPages = (r) => r.kind === "experiment" && ["created", "partial"].includes(r.status) && !r.pagesUrl;
+
+function History({ requests, loading, onChanged, title = "Created from this app", emptyText, onPagesDone, className = "mx-6 mt-5 mb-10" }) {
   const [pages, setPages] = React.useState({});
   const [busyAll, setBusyAll] = React.useState(false);
 
-  const waiting = requests.filter((r) => r.kind === "experiment" && ["created", "partial"].includes(r.status) && !r.pagesUrl);
+  const waiting = requests.filter(waitingForPages);
 
   const setupOne = async (r) => {
     setPages((p) => ({ ...p, [r.id]: { busy: true } }));
     try {
       const response = await axios.post(`${REPOS_API}/requests/${r.id}/pages`);
-      setPages((p) => ({
-        ...p,
-        [r.id]: { ok: true, text: response.data.warning || (response.data.already ? "Pages was already on" : "Pages switched on") },
-      }));
+      const text = response.data.warning || (response.data.already ? "Pages was already on" : "Pages switched on");
+      setPages((p) => ({ ...p, [r.id]: { ok: true, text } }));
+      if (onPagesDone) onPagesDone(r, text);
       return true;
     } catch (error) {
       setPages((p) => ({ ...p, [r.id]: { ok: false, text: errorText(error) } }));
@@ -860,10 +905,10 @@ function History({ requests, loading, onChanged }) {
   };
 
   return (
-    <section className="vl-section mx-6 mt-5 mb-10">
+    <section className={`vl-section ${className}`}>
       <div className="vl-section-head">
         <h2 className="vl-section-title">
-          Created from this app <span className="vl-section-note">({requests.length})</span>
+          {title} <span className="vl-section-note">({requests.length})</span>
         </h2>
         {waiting.length > 0 && (
           <button type="button" className="btn-p" onClick={setupAll} disabled={busyAll}>
@@ -890,7 +935,7 @@ function History({ requests, loading, onChanged }) {
             )}
             {!loading && requests.length === 0 && (
               <tr>
-                <td colSpan={5} className="text-gray-500">No repositories have been created from this app yet.</td>
+                <td colSpan={5} className="text-gray-500">{emptyText || "No repositories have been created from this app yet."}</td>
               </tr>
             )}
             {requests.map((r) => {

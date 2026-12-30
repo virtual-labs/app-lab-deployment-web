@@ -195,12 +195,12 @@ const NavBar = ({ page, setPage, userInfo, viewExpInfo, filterSlotRef, publicVie
       ],
     },
     isAdmin && { key: "users", label: "Users", icon: <UsersIcon />, group: "Admin" },
-    // The User Guide, for everyone.
-    { key: "help", label: "Help", icon: <HelpIcon />, group: "Help" },
+    // The User Guide, for everyone signed in.
+    !publicView && { key: "help", label: "Help", icon: <HelpIcon />, group: "Help" },
   ]
     .filter(Boolean)
-    // Not signed in: only the Dashboard's two pages and Help.
-    .filter((p) => !publicView || p.key === "dashboard-group" || p.key === "help");
+    // Not signed in: only the Dashboard's two pages.
+    .filter((p) => !publicView || p.key === "dashboard-group");
 
   const [collapsed, setCollapsed] = React.useState(() => {
     try {
