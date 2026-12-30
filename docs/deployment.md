@@ -44,7 +44,7 @@ that branch deploy by themselves; other branches are skipped.
 | `DATABASE_URL` | Supabase transaction pooler (port 6543) |
 | `MIGRATION_DATABASE_URL` | Supabase session pooler (port 5432), used by migrations during the build |
 | `DATABASE_CA_CERT` | Supabase CA certificate on one line, `\n` between lines |
-| `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` | the virtual-labs GitHub App, for the Onboard Lab pages (see below). Mark both **Sensitive** |
+| `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` | the virtual-labs GitHub App, for Onboard Lab and lab repositories (see below). Mark both **Sensitive** |
 | `GITHUB_APP_INSTALLATION_ID` | optional: found automatically from `GITHUB_OWNER` |
 | `EXPERIMENT_TEMPLATE_REPO` | optional: defaults to `ph3-exp-template` |
 | `LAB_TEMPLATE_REPO` | optional: defaults to `ph3-lab-template` |
@@ -69,7 +69,7 @@ Vercel.
 
 ## Create Repo (GitHub App for creating repositories)
 
-The **Onboard Lab** pages (admins only; called Create Repo in the code)
+**Onboard Lab** (admins only; called Create Repo in the code)
 create experiment repositories in the
 organization from a forum request (an issue in `engineers-forum`). Paste the
 list of experiment names, one per line, with the issue link, institute, Lab
@@ -113,7 +113,7 @@ the repository, never sent to the browser, and never written to the logs.
 
 ### Lab repositories
 
-**Onboard Lab › Lab repository** (also step 1 of Host New Lab) creates a **lab repository** from a
+Step 1 of **Host New Lab** (admins only) creates a **lab repository** from a
 lab hosting request issue (e.g. `engineers-forum` issue 1221):
 
 1. Paste the issue link and choose **Read the issue**. The app reads the issue
@@ -168,7 +168,7 @@ Hosting the lab afterwards is unchanged (Host New Lab, then View Deploy Queue).
      the `-----BEGIN` and `-----END` lines
 7. **Delete the `.pem` file** from the computer. `*.pem` is git-ignored, but
    the only copy should be in Vercel. If it is needed again, generate a new key.
-8. Redeploy. The Onboard Lab pages then show the form without the
+8. Redeploy. Onboard Lab and Host New Lab then show the form without the
    "not set up yet" notice.
 
 ### If the key may have leaked

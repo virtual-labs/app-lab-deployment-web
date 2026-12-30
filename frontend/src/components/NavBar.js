@@ -174,15 +174,9 @@ const NavBar = ({ page, setPage, userInfo, viewExpInfo, filterSlotRef, publicVie
         { key: "labs", label: "Labs and Experiments", icon: <LabsIcon /> },
       ],
     },
-    isAdmin && {
-      key: "onboarding-group",
-      label: "Onboard Lab",
-      icon: <RepoIcon />,
-      children: [
-        { key: "onboard-exp", label: "Experiment repos", icon: <FlaskIcon /> },
-        { key: "onboard-lab", label: "Lab repository", icon: <BookIcon /> },
-      ],
-    },
+    // Onboard Lab: experiment repositories. A lab repository is step 1 of
+    // Host New Lab.
+    isAdmin && { key: "onboard-exp", label: "Onboard Lab", icon: <RepoIcon /> },
     canDeploy && { key: "host-new", label: "Host New Lab", icon: <PlusIcon /> },
     canDeploy && { key: "host-update", label: "Rehost Lab", icon: <RefreshIcon /> },
     canDeploy && {
@@ -569,20 +563,6 @@ const CaretIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
     <path d="M6 9l6 6 6-6" />
   </svg>
-);
-
-const FlaskIcon = () => (
-  <Icon>
-    <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3" />
-    <path d="M7.5 15h9" />
-  </Icon>
-);
-
-const BookIcon = () => (
-  <Icon>
-    <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z" />
-    <path d="M4 21.5A2.5 2.5 0 0 1 6.5 19H20v3H6.5" />
-  </Icon>
 );
 
 const RefreshIcon = () => (

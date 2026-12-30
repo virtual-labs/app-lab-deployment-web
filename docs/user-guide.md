@@ -14,7 +14,7 @@ For how the application is built, see the
 4. [Finding your way around](#4-finding-your-way-around)
 5. [Dashboard: Summary](#5-dashboard-summary)
 6. [Dashboard: Labs and Experiments](#6-dashboard-labs-and-experiments)
-7. [Onboard Lab (Admins)](#7-onboard-lab-admins)
+7. [Onboard Lab and lab repositories (Admins)](#7-onboard-lab-and-lab-repositories-admins)
 8. [Host New Lab](#8-host-new-lab)
 9. [Rehost Lab](#9-rehost-lab)
 10. [View Deploy Queue](#10-view-deploy-queue)
@@ -34,7 +34,7 @@ The Lab Deployment tool is where the Virtual Labs team:
 - deploys one or more labs to the Virtual Labs website in one go, or reverts a
   lab to its previous version
 - keeps the full history of every hosting
-- creates new experiment and lab repositories on GitHub from forum requests (Onboard Lab)
+- creates new experiment and lab repositories on GitHub from forum requests (Onboard Lab, and step 1 of Host New Lab)
 - manages who can use the tool and what they are allowed to do
 
 ## 2. Signing in
@@ -70,7 +70,7 @@ takes effect straight away.
 | Open a lab's experiment list | | ✓ | ✓ | ✓ | ✓ |
 | Edit a lab's **Reported date** | | | ✓ | | ✓ |
 | Host New Lab, Rehost Lab, View Deploy Queue: add, deploy and revert labs; edit descriptors | | | | ✓ | ✓ |
-| Onboard Lab: create experiment and lab repositories | | | | | ✓ |
+| Onboard Lab (experiment repositories) and Host New Lab step 1 (lab repository) | | | | | ✓ |
 | Reports: onboarding history and hosting history | | | | | ✓ |
 | Add users, change roles, turn access off | | | | | ✓ |
 
@@ -82,7 +82,7 @@ The left menu lists the pages you can open. You only see the pages your role
 allows.
 
 - **Dashboard** (everyone): **Summary** and **Labs and Experiments**
-- **Onboard Lab** (Admins): **Experiment repos** and **Lab repository**
+- **Onboard Lab** (Admins): creates experiment repositories
 - **Host New Lab** (Deployers and Admins)
 - **Rehost Lab** (Deployers and Admins)
 - **View Deploy Queue** (Deployers and Admins). The number beside it shows
@@ -90,7 +90,7 @@ allows.
 - **Reports** (Admins): **Onboarding History** and **Hosting history**
 - **Admin** section (Admins only): **Users**
 
-Dashboard, Onboard Lab and Reports are groups. Selecting a closed group opens
+Dashboard and Reports are groups. Selecting a closed group opens
 it and its first page; it then stays open, whatever else you open, until you
 select it again to close it.
 
@@ -168,11 +168,13 @@ Each lab has one Reported date.
 The tool records who changed the date and when. Note that the starting
 Reported dates were placeholder values; Reporters should correct them.
 
-## 7. Onboard Lab (Admins)
+## 7. Onboard Lab and lab repositories (Admins)
 
-Onboard Lab makes new repositories in the `virtual-labs` GitHub organization,
-before a lab is hosted. Select **Onboard Lab** in the menu; it has two pages:
-**Experiment repos** (Experiment repositories) and **Lab repository**.
+These make new repositories in the `virtual-labs` GitHub organization, before
+a lab is hosted:
+
+- **Onboard Lab** in the menu opens **Experiment repositories** (7.1).
+- A **lab repository** (7.2) is created in step 1 of **Host New Lab**.
 
 Each person can create up to 30 repositories an hour, and everyone together
 up to 60. The page shows how many you have left and, at the limit, when you
@@ -181,7 +183,7 @@ can create the next one.
 The tool never deletes or changes existing repositories, never posts comments
 on GitHub, and never sets custom domains.
 
-### 7.1 Experiment repositories
+### 7.1 Experiment repositories (Onboard Lab)
 
 Use this when a forum request (an issue in `engineers-forum`) asks for new
 experiment repositories.
@@ -232,7 +234,7 @@ into the comment box, check it, and post it yourself.
 
 **Start a new list** clears the form.
 
-### 7.2 Lab repository
+### 7.2 Lab repository (Host New Lab, step 1)
 
 Use this when a lab hosting request issue asks for a lab repository.
 
@@ -266,8 +268,8 @@ the usual way, through **Host New Lab**.
 Deployers and Admins. Use this for a lab that has never been hosted. It has
 two steps.
 
-**Step 1: Lab repository** (Admins). The same form as **Onboard Lab › Lab
-repository** (section 7.2): create the lab's repository from its hosting
+**Step 1: Lab repository** (Admins). The lab repository form (section 7.2):
+create the lab's repository from its hosting
 request issue. If the lab repository is already created, select **Next** to
 go on to step 2. Deployers start on step 2; if the repository doesn't exist
 yet, ask an Admin to create it.

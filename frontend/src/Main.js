@@ -160,7 +160,6 @@ function Main({ publicView = false }) {
             )}
             {shown === "experiments" && !publicView && <ExperimentTable labName={labname} onBack={backToLabs} />}
             {shown === "onboard-exp" && <CreateRepoPage mode="experiment" onOpenHistory={() => setPage("report-repos")} />}
-            {shown === "onboard-lab" && <CreateRepoPage mode="lab" onOpenHistory={() => setPage("report-repos")} />}
             {shown === "host-new" && (
               <HostNewLabPage
                 isAdmin={userInfo.role === "admin"}
@@ -215,7 +214,6 @@ const PAGE_ROLES = {
   summary: null,
   labs: null,
   "onboard-exp": "admin",
-  "onboard-lab": "admin",
   "host-new": "deployer",
   "host-update": "deployer",
   queue: "deployer",

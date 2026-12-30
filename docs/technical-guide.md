@@ -180,7 +180,7 @@ Every `/api/*` route runs `authenticate` first:
 | viewer | 1 | read-only |
 | reporter | 1 | viewer, plus edit the Reported date |
 | deployer | 2 | edit descriptors, add labs, deploy, revert, tag |
-| admin | 3 | everything, plus Onboard Lab, Reports and Users |
+| admin | 3 | everything, plus Onboard Lab, lab repositories (Host New Lab step 1), Reports and Users |
 
 - `requireRole(min)` allows any role whose rank is at least `min`'s.
 - `requireAnyRole(...roles)` allows only the roles listed. The Reported
@@ -354,7 +354,8 @@ sequenceDiagram
 
 ## 8. Onboard Lab (Create Repo): how it works
 
-The Onboard Lab pages (and Host New Lab's first step) create repositories;
+Onboard Lab (experiment repositories) and Host New Lab's first step (a lab
+repository) create repositories;
 every request is listed in Reports › Onboarding History, where GitHub Pages is also switched on for
 new experiment repositories. On the server, these are still the
 `/api/repos` routes ("Create Repo" in the code).
@@ -492,7 +493,7 @@ The menu, in order:
 | Menu item | Pages | Role |
 |---|---|---|
 | Dashboard (group) | Summary, Labs and Experiments | everyone, signed in or not |
-| Onboard Lab (group) | Experiment repos, Lab repository | admin |
+| Onboard Lab | Experiment repositories (one page) | admin |
 | Host New Lab | two steps: Lab repository, then Host the lab | deployer (step 1 needs admin) |
 | Rehost Lab | (one page) | deployer |
 | View Deploy Queue | (one page) | deployer |
@@ -522,7 +523,7 @@ the queue page has the Deploy button.
 | `components/HostingInfoForm.js` | hosting request details when adding to the deploy queue |
 | `components/DeployTable.js` | deploy queue table |
 | `components/AnalyticsTable.js` | Reports › Hosting history |
-| `components/repos/CreateRepoPage.js` | `mode="experiment"` and `mode="lab"`: the Onboard Lab pages; `mode="history"`: Reports › Onboarding History |
+| `components/repos/CreateRepoPage.js` | `mode="experiment"`: Onboard Lab; `mode="lab"`: Host New Lab step 1; `mode="history"`: Reports › Onboarding History |
 | `components/repos/LabRepoForm.js` | the lab repository form |
 | `components/AddLab.js` | the old Add lab pop-up; no longer used (replaced by `NewHostPage.js`) |
 | `components/UsersPage.js` | Users |
