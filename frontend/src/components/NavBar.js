@@ -191,7 +191,7 @@ const NavBar = ({ page, setPage, userInfo, viewExpInfo, filterSlotRef, publicVie
       icon: <ReportIcon />,
       children: [
         { key: "report-repos", label: "Onboarding History", icon: <RepoIcon /> },
-        { key: "report-hosting", label: "Hosting history", icon: <HistoryIcon /> },
+        { key: "report-hosting", label: "Hosting History", icon: <HistoryIcon /> },
       ],
     },
     isAdmin && { key: "users", label: "Users", icon: <UsersIcon />, group: "Admin" },
@@ -358,8 +358,8 @@ const NavBar = ({ page, setPage, userInfo, viewExpInfo, filterSlotRef, publicVie
                           </button>
                         );
                       })}
-                    {!collapsed && p.key === "dashboard-group" && ["summary", "labs"].includes(currentPage) && !viewExpInfo && (
-                      <div ref={filterSlotRef} className="vl-sidenav-filters" aria-label="Dashboard filters" />
+                    {!collapsed && FILTER_PAGES[p.key]?.includes(currentPage) && !viewExpInfo && (
+                      <div ref={filterSlotRef} className="vl-sidenav-filters" aria-label="Filters" />
                     )}
                   </div>
                 );
@@ -568,6 +568,12 @@ const HelpIcon = () => (
     <path d="M12 17h.01" />
   </Icon>
 );
+
+// Pages whose filters show in the left menu, under their group.
+const FILTER_PAGES = {
+  "dashboard-group": ["summary", "labs"],
+  "reports-group": ["report-repos", "report-hosting"],
+};
 
 const CaretIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">

@@ -88,7 +88,7 @@ allows.
 - **Rehost Lab** (Deployers and Admins)
 - **View Deploy Queue** (Deployers and Admins). The number beside it shows
   how many labs are waiting.
-- **Reports** (Admins): **Onboarding History** and **Hosting history**
+- **Reports** (Admins): **Onboarding History** and **Hosting History**
 - **Admin** section (Admins only): **Users**
 - **Help** (everyone signed in): opens this guide
 
@@ -103,12 +103,22 @@ screen the menu is always shown as icons.
 While a deployment is running, the other pages are locked until it finishes,
 and the menu shows **Deployment in progress**.
 
-### Dashboard filters
+### Filters
 
-On Summary and Labs and Experiments, the **Filters** panel sits in the left
-menu, under the Dashboard pages. (If the menu is collapsed or the screen is
-narrow, the same filters show at the top of the page instead.) Institute,
-Domain and Phase start closed: select one to open it.
+On Summary, Labs and Experiments, Onboarding History and Hosting History, the
+**Filters** panel sits in the left menu, under the page's group. (If the menu
+is collapsed or the screen is narrow, the same filters show at the top of the
+page instead.)
+
+- The panel starts closed: select **Filters** to open or close it. When
+  filters are set, the heading shows how many, with **Clear all**, and the
+  number of rows shown stays visible even with the panel closed.
+- Inside, each filter (Institute, Domain, and so on) also starts closed:
+  select one to open it.
+- If the open panel makes the menu taller than the screen, the menu scrolls;
+  its items keep their size.
+
+On the Dashboard pages:
 
 - **Search labs**: text in the lab, repository, institute or domain name.
 - **Institute**, **Domain** and **Phase**: tick one or more boxes. The number
@@ -117,8 +127,8 @@ Domain and Phase start closed: select one to open it.
   each has its own search box. Select a heading to open or close it.
 - The panel shows how many labs match, and **Clear all** resets everything.
 
-The filters are shared by both pages: what you set on one still applies on
-the other. Every figure and table follows them.
+The Dashboard filters are shared by both Dashboard pages: what you set on one
+still applies on the other. Every figure and table follows them.
 
 ## 5. Dashboard: Summary
 
@@ -370,7 +380,7 @@ together. The **Status** and **Conclusion** columns update by themselves:
 | Failed | something went wrong; see the Conclusion column |
 
 When a normal deployment succeeds, the tool creates the next version tag (for
-example `v1.0.4` after `v1.0.3`) and records the hosting in the hosting history. A
+example `v1.0.4` after `v1.0.3`) and records the hosting in Hosting History. A
 revert records the hosting without a new tag.
 
 **Note:** a revert moves the lab's default branch back to the commit of the
@@ -391,16 +401,24 @@ The bottom of the page lists every request: when, who, the issue, the
 repository, the experiment or lab, the developers, the status and Pages.
 Failed attempts are listed too, with the reason.
 
-### 11.2 Hosting history
+**Filters** (in the left menu): search (repository, experiment, lab, issue or
+developer); **Type** (experiment or lab repository), **Institute**,
+**Status**, **GitHub Pages** (set up, waiting, not applicable) and **Requested
+by**, with counts; and **Requested on**, a From and To date.
+
+### 11.2 Hosting History
 
 The full history of hostings, newest first.
 
 - **Totals** at the top summarise the hostings shown.
-- **Filters**:
-  - **Date**: pick a date column, then a From and To date
+- **Filters** (in the left menu, see [Filters](#filters)):
+  - **Search labs**: text in the lab, institute, remarks, requester and other
+    text columns
+  - **Institute**, **Phase**, **Status** and **Hosted by**: tick one or more
+    boxes, with counts
+  - **Date**: pick which date (Request Date or Hosting Date), then From and
+    To
   - **Experiments**: a minimum and maximum number
-  - **Search**: text in all columns or in one column (lab, institute,
-    requester, and so on)
 - Select a column heading to sort.
 
 ## 12. Users (Admins)

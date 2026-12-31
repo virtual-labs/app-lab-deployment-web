@@ -60,7 +60,7 @@ managed on the **Users** page (admins only, in the page menu). The first admin,
 | Viewer | the Dashboard (as anyone can) plus each lab's experiment list |
 | Reporter | everything a Viewer can, plus edit the **Reported date** on the Labs and Experiments page |
 | Deployer | everything a Viewer can, plus Host New Lab, Rehost Lab (edit descriptors) and View Deploy Queue: deploy and revert |
-| Admin | everything a Deployer can, plus edit the Reported date, Onboard Lab (create repositories), Reports (onboarding history, hosting history), and Users |
+| Admin | everything a Deployer can, plus edit the Reported date, Onboard Lab (create repositories), Reports (Onboarding History, Hosting History), and Users |
 
 The server checks the role on every request, so a change applies at once.
 The app always keeps at least one active admin, and an admin cannot remove

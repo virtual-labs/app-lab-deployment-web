@@ -2,6 +2,7 @@ import React from "react";
 import axios from "axios";
 import { REPOS_API } from "../../utils/config_data";
 import LabRepoForm from "./LabRepoForm";
+import { FilterPanel, Facet, TextSearch, DateRange, InMenu, facetOptions, toggleIn } from "../filters/SideFilters";
 
 // Admins only: creates repositories in the GitHub organization through the
 // virtual-labs GitHub App. The server builds and checks every name, and
@@ -103,8 +104,8 @@ const PAGE_TEXT = {
 
 // title, intro and footer replace the page's own heading and add a part after
 // the form (Host New Lab uses them for its first step).
-function CreateRepoPage({ mode = "experiment", onOpenHistory, title, intro, footer }) {
-  if (mode === "history") return <RepositoriesCreated />;
+function CreateRepoPage({ mode = "experiment", onOpenHistory, title, intro, footer, filterSlot }) {
+  if (mode === "history") return <RepositoriesCreated filterSlot={filterSlot} />;
   return (
     <OnboardingForm
       kind={mode === "lab" ? "lab" : "experiment"}
@@ -228,10 +229,82 @@ function OnboardingForm({ kind, onOpenHistory, title, intro, footer }) {
   );
 }
 
-function RepositoriesCreated() {
+// Onboarding History filters (in the left menu).
+const NO_HISTORY_FILTERS = { search: "", kind: [], institute: [], status: [], pages: [], requestedBy: [], from: "", to: "" };
+
+const KIND_LABEL = { experiment: "Experiment repository", lab: "Lab repository" };
+const PAGES_LABEL = { on: "Set up", waiting: "Waiting", none: "Not applicable" };
+const pagesOf = (r) => (r.pagesUrl ? "on" : waitingForPages(r) ? "waiting" : "none");
+const dayOf = (r) => (r.createdAt ? new Date(r.createdAt).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "");
+
+const HISTORY_FACETS = [
+  { key: "kind", title: "Type", plural: "types", value: (r) => r.kind, label: (v) => KIND_LABEL[v] || v },
+  { key: "institute", title: "Institute", plural: "institutes", value: (r) => r.institute || "" },
+  { key: "status", title: "Status", plural: "statuses", value: (r) => r.status, label: (v) => STATUS_LABEL[v] || v },
+  { key: "pages", title: "GitHub Pages", plural: "options", value: pagesOf, label: (v) => PAGES_LABEL[v] },
+  { key: "requestedBy", title: "Requested by", plural: "people", value: (r) => r.requestedBy || "" },
+];
+
+const historyActive = (f) =>
+  (f.search.trim() ? 1 : 0) + HISTORY_FACETS.reduce((n, c) => n + f[c.key].length, 0) + (f.from || f.to ? 1 : 0);
+
+const filterHistory = (rows, f, skip = null) => {
+  const q = f.search.trim().toLowerCase();
+  return rows.filter((r) => {
+    for (const c of HISTORY_FACETS) {
+      if (c.key !== skip && f[c.key].length && !f[c.key].includes(c.value(r))) return false;
+    }
+    const day = dayOf(r);
+    if (f.from && (!day || day < f.from)) return false;
+    if (f.to && (!day || day > f.to)) return false;
+    if (q) {
+      const text = [r.repoName, r.title, r.labName, r.institute, r.baseUrl, r.issueUrl, ...(r.developers || [])].join(" ").toLowerCase();
+      if (!text.includes(q)) return false;
+    }
+    return true;
+  });
+};
+
+const HistoryFilters = ({ side, rows, shown, filters, setFilters }) => {
+  const active = historyActive(filters);
+  return (
+    <FilterPanel
+      side={side}
+      active={active}
+      countText={active ? `Showing ${shown} of ${rows.length} requests` : `All ${rows.length} requests`}
+      onClear={() => setFilters(NO_HISTORY_FILTERS)}
+    >
+      <TextSearch
+        value={filters.search}
+        onChange={(search) => setFilters((f) => ({ ...f, search }))}
+        placeholder="Search repositories"
+        label="Search repository, experiment, lab, issue or developer"
+      />
+      {HISTORY_FACETS.map((c) => (
+        <Facet
+          key={c.key}
+          title={c.title}
+          plural={c.plural}
+          selected={filters[c.key]}
+          onToggle={(value) => setFilters((f) => ({ ...f, [c.key]: toggleIn(f[c.key], value) }))}
+          options={facetOptions(rows, filterHistory(rows, filters, c.key), c.value, c.label)}
+        />
+      ))}
+      <DateRange
+        title="Requested on"
+        from={filters.from}
+        to={filters.to}
+        onChange={(range) => setFilters((f) => ({ ...f, ...range }))}
+      />
+    </FilterPanel>
+  );
+};
+
+function RepositoriesCreated({ filterSlot = null }) {
   const [history, setHistory] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState("");
+  const [filters, setFilters] = React.useState(NO_HISTORY_FILTERS);
 
   const loadHistory = React.useCallback(async () => {
     const response = await axios.get(`${REPOS_API}/requests`);
@@ -243,6 +316,8 @@ function RepositoriesCreated() {
       .catch((error) => setLoadError(errorText(error)))
       .finally(() => setLoading(false));
   }, [loadHistory]);
+
+  const shown = React.useMemo(() => filterHistory(history, filters), [history, filters]);
 
   return (
     <div className="flex flex-1 flex-col overflow-auto">
@@ -256,8 +331,17 @@ function RepositoriesCreated() {
             {loadError}
           </div>
         )}
+        <InMenu
+          slot={filterSlot}
+          render={(side) => <HistoryFilters side={side} rows={history} shown={shown.length} filters={filters} setFilters={setFilters} />}
+        />
       </div>
-      <History requests={history} loading={loading} onChanged={loadHistory} />
+      <History
+        requests={shown}
+        loading={loading}
+        onChanged={loadHistory}
+        emptyText={history.length ? "No repositories match these filters." : undefined}
+      />
     </div>
   );
 }

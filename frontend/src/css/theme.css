@@ -2487,3 +2487,101 @@ table.min-w-full td {
   padding-top: 0;
   border-top: 0;
 }
+
+/* Menu items keep their size when the filters make the menu taller; the
+   menu scrolls instead. */
+.vl-sidenav-items > *,
+.vl-sidenav-parent-wrap > * {
+  flex-shrink: 0;
+}
+
+/* The Filters panel opens and closes from its heading. */
+.facets-head {
+  gap: 8px;
+}
+
+.facets-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 2px 0;
+  text-align: left;
+}
+
+.facets-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.facets.side .facets-title {
+  color: #ffffff;
+  font-size: 14px;
+}
+
+.facets.side .facets-toggle .facet-chevron {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.facets.is-closed .facets-head {
+  padding-bottom: 12px;
+}
+
+.facets.is-closed .facets-count {
+  padding-top: 0;
+}
+
+.facets.is-closed .facets-count:last-child {
+  border-bottom: 0;
+}
+
+/* Date and number filters */
+.side-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  color: var(--vl-muted);
+  font-size: 12px;
+}
+
+.side-field input,
+.side-field select {
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--vl-sec-border);
+  border-radius: 6px;
+  background-color: var(--vl-surface);
+  color: var(--vl-text);
+  font-size: 13px;
+}
+
+.side-range {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.facets.side .side-field {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.facets.side .side-field input,
+.facets.side .side-field select {
+  border-color: rgba(255, 255, 255, 0.18);
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  color-scheme: dark;
+}
+
+.facets.side .side-field select option {
+  background-color: var(--vl-navy);
+  color: #ffffff;
+}
+
+.facets.side .side-field input:focus,
+.facets.side .side-field select:focus {
+  outline: 1px solid rgba(255, 255, 255, 0.5);
+}

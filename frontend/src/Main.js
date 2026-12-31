@@ -180,8 +180,8 @@ function Main({ publicView = false }) {
               />
             )}
             {shown === "queue" && <DeployLabComponent onAddLabs={setPage} />}
-            {shown === "report-repos" && <CreateRepoPage mode="history" />}
-            {shown === "report-hosting" && <AnalyticsComponent />}
+            {shown === "report-repos" && <CreateRepoPage mode="history" filterSlot={filterSlot} />}
+            {shown === "report-hosting" && <AnalyticsComponent filterSlot={filterSlot} />}
             {shown === "users" && <UsersPage />}
             {shown === "help" && <HelpPage />}
               </NavBar>
@@ -299,10 +299,10 @@ const LabComponent = ({
   );
 };
 
-const AnalyticsComponent = () => {
+const AnalyticsComponent = ({ filterSlot }) => {
   return (
     <div className="flex flex-1 flex-col overflow-auto">
-      <AnalyticsTable />
+      <AnalyticsTable filterSlot={filterSlot} />
     </div>
   );
 };

@@ -3,8 +3,9 @@ import React from "react";
 import axios from "axios";
 import { Link } from "react-router-dom";
 import { SEARCH_API, tableStyle } from "../utils/config_data";
+import { FilterPanel, Facet, TextSearch, DateRange, NumberRange, InMenu, facetOptions, toggleIn } from "./filters/SideFilters";
 
-// Reports > Hosting history: one row per hosted lab (its live version), with a summary,
+// Reports > Hosting History: one row per hosted lab (its live version), with a summary,
 // filters and a paginated table, in the style of the outreach tracker.
 
 const GITHUB_PREFIX = "https://github.com/virtual-labs/";
@@ -100,27 +101,49 @@ const renderCell = (row, col) => {
   return text;
 };
 
+// Filters (in the left menu): search text, ticked values for Institute,
+// Phase, Status and Hosted by, a date range on one of the date columns, and
+// a range of experiment counts.
+const FACETS = [
+  { key: "Institute", title: "Institute", plural: "institutes" },
+  { key: "Phase", title: "Phase", plural: "phases" },
+  { key: "Status", title: "Status", plural: "statuses" },
+  { key: "Hosted By", title: "Hosted by", plural: "people" },
+];
+
 const EMPTY_FILTERS = {
-  dateColumn: "",
+  search: "",
+  Institute: [],
+  Phase: [],
+  Status: [],
+  "Hosted By": [],
+  dateField: "Hosting Date",
   from: "",
   to: "",
   min: "",
   max: "",
-  stringColumn: "",
-  search: "",
 };
 
-const applyFilters = (rows, f) => {
+const activeCount = (f) =>
+  (f.search.trim() ? 1 : 0) +
+  FACETS.reduce((n, c) => n + f[c.key].length, 0) +
+  (f.from || f.to ? 1 : 0) +
+  (f.min !== "" || f.max !== "" ? 1 : 0);
+
+// skip: leave one ticked-box filter out, to count its options.
+const applyFilters = (rows, f, skip = null) => {
   const search = f.search.trim().toLowerCase();
   const from = f.from ? toTime(f.from) : null;
   const to = f.to ? toTime(f.to) : null;
   const min = f.min === "" ? null : Number(f.min);
   const max = f.max === "" ? null : Number(f.max);
-  const stringCols = COLUMNS.filter((c) => c.type === "string" || c.type === "status");
-
+  const textCols = COLUMNS.filter((c) => c.type === "string" || c.type === "status");
   return rows.filter((row) => {
-    if (f.dateColumn && (from !== null || to !== null)) {
-      const t = toTime(textOf(row, f.dateColumn));
+    for (const c of FACETS) {
+      if (c.key !== skip && f[c.key].length && !f[c.key].includes(textOf(row, c.key))) return false;
+    }
+    if (from !== null || to !== null) {
+      const t = toTime(textOf(row, f.dateField));
       if (Number.isNaN(t)) return false;
       if (from !== null && t < from) return false;
       if (to !== null && t > to) return false;
@@ -131,19 +154,12 @@ const applyFilters = (rows, f) => {
       if (min !== null && n < min) return false;
       if (max !== null && n > max) return false;
     }
-    if (search) {
-      const cols = f.stringColumn
-        ? stringCols.filter((c) => c.key === f.stringColumn)
-        : stringCols;
-      if (!cols.some((c) => textOf(row, c.key).toLowerCase().includes(search))) {
-        return false;
-      }
-    }
+    if (search && !textCols.some((c) => textOf(row, c.key).toLowerCase().includes(search))) return false;
     return true;
   });
 };
 
-function AnalyticsTable() {
+function AnalyticsTable({ filterSlot = null }) {
   const [pending, setPending] = React.useState(true);
   const [error, setError] = React.useState("");
   const [allRows, setAllRows] = React.useState([]);
@@ -165,7 +181,7 @@ function AnalyticsTable() {
   }, []);
 
   const rows = React.useMemo(() => applyFilters(allRows, filters), [allRows, filters]);
-  const filtered = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS);
+  const filtered = activeCount(filters) > 0;
 
   const columns = React.useMemo(
     () => [
@@ -197,13 +213,16 @@ function AnalyticsTable() {
   return (
     <div className="flex flex-col gap-5 px-6 pt-5 pb-10">
       <div>
-        <h1 className="page-h">Hosting history</h1>
+        <h1 className="page-h">Hosting History</h1>
         <p className="page-sub">
           The live version of every hosted lab. Numbers follow the filters.
         </p>
       </div>
+      <InMenu
+        slot={filterSlot}
+        render={(side) => <HostingFilters side={side} allRows={allRows} shown={rows.length} filters={filters} setFilters={setFilters} />}
+      />
       <SummaryBlock rows={rows} total={allRows.length} filtered={filtered} />
-      <FilterBlock filters={filters} setFilters={setFilters} />
       {error && <div className="vl-message error">{error}</div>}
       <section className="vl-section">
         <div className="vl-section-head">
@@ -266,112 +285,44 @@ const SummaryBlock = ({ rows, total, filtered }) => {
   );
 };
 
-const FilterBlock = ({ filters, setFilters }) => {
+const HostingFilters = ({ side, allRows, shown, filters, setFilters }) => {
   const set = (changes) => setFilters((f) => ({ ...f, ...changes }));
-  const dateCols = COLUMNS.filter((c) => c.type === "date");
-  const stringCols = COLUMNS.filter((c) => c.type === "string" || c.type === "status");
-  const active = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS);
-
+  const active = activeCount(filters);
+  const dateFields = COLUMNS.filter((c) => c.type === "date").map((c) => ({ value: c.key, label: labelOf(c) }));
   return (
-    <section className="vl-section">
-      <div className="vl-section-head">
-        <h2 className="vl-section-title">Filters</h2>
-        {active && (
-          <button className="link-button" onClick={() => setFilters(EMPTY_FILTERS)}>
-            Clear filters
-          </button>
-        )}
-      </div>
-      <div className="vl-section-body flex flex-row flex-wrap gap-3">
-        <div className="panel-inner p-3 flex flex-col gap-2">
-          <label className="filter-label">Date</label>
-          <div className="flex flex-row flex-wrap items-center gap-2">
-            <select
-              className="filter-input"
-              value={filters.dateColumn}
-              onChange={(e) => set({ dateColumn: e.target.value })}
-              aria-label="Date column"
-            >
-              <option value="">Select filter</option>
-              {dateCols.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {labelOf(c)}
-                </option>
-              ))}
-            </select>
-            <input
-              type="date"
-              className="filter-input"
-              value={filters.from}
-              disabled={!filters.dateColumn}
-              onChange={(e) => set({ from: e.target.value })}
-              aria-label="From date"
-            />
-            <span className="text-gray-600">to</span>
-            <input
-              type="date"
-              className="filter-input"
-              value={filters.to}
-              disabled={!filters.dateColumn}
-              onChange={(e) => set({ to: e.target.value })}
-              aria-label="To date"
-            />
-          </div>
-        </div>
-
-        <div className="panel-inner p-3 flex flex-col gap-2">
-          <label className="filter-label">Experiments</label>
-          <div className="flex flex-row items-center gap-2">
-            <input
-              type="number"
-              min="0"
-              className="filter-input w-20"
-              placeholder="Min"
-              value={filters.min}
-              onChange={(e) => set({ min: e.target.value })}
-              aria-label="Minimum experiments"
-            />
-            <span className="text-gray-600">to</span>
-            <input
-              type="number"
-              min="0"
-              className="filter-input w-20"
-              placeholder="Max"
-              value={filters.max}
-              onChange={(e) => set({ max: e.target.value })}
-              aria-label="Maximum experiments"
-            />
-          </div>
-        </div>
-
-        <div className="panel-inner p-3 flex flex-col gap-2 flex-1 min-w-[260px]">
-          <label className="filter-label">Search</label>
-          <div className="flex flex-row items-center gap-2">
-            <select
-              className="filter-input"
-              value={filters.stringColumn}
-              onChange={(e) => set({ stringColumn: e.target.value })}
-              aria-label="Search in column"
-            >
-              <option value="">All columns</option>
-              {stringCols.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {labelOf(c)}
-                </option>
-              ))}
-            </select>
-            <input
-              type="search"
-              className="filter-input flex-1 min-w-0"
-              placeholder="Lab, institute, requester..."
-              value={filters.search}
-              onChange={(e) => set({ search: e.target.value })}
-              aria-label="Search text"
-            />
-          </div>
-        </div>
-      </div>
-    </section>
+    <FilterPanel
+      side={side}
+      active={active}
+      countText={active ? `Showing ${shown} of ${allRows.length} labs` : `All ${allRows.length} labs`}
+      onClear={() => setFilters(EMPTY_FILTERS)}
+    >
+      <TextSearch
+        value={filters.search}
+        onChange={(search) => set({ search })}
+        placeholder="Search labs"
+        label="Search lab, institute, remarks, requester and other text columns"
+      />
+      {FACETS.map((c) => (
+        <Facet
+          key={c.key}
+          title={c.title}
+          plural={c.plural}
+          selected={filters[c.key]}
+          onToggle={(value) => setFilters((f) => ({ ...f, [c.key]: toggleIn(f[c.key], value) }))}
+          options={facetOptions(allRows, applyFilters(allRows, filters, c.key), (r) => textOf(r, c.key), undefined, c.key === "Phase" ? "label" : "count")}
+        />
+      ))}
+      <DateRange
+        title="Date"
+        fields={dateFields}
+        field={filters.dateField}
+        onField={(dateField) => set({ dateField })}
+        from={filters.from}
+        to={filters.to}
+        onChange={(range) => set(range)}
+      />
+      <NumberRange title="Experiments" min={filters.min} max={filters.max} onChange={(range) => set(range)} />
+    </FilterPanel>
   );
 };
 

@@ -282,7 +282,7 @@ HTTP status.
 | GET | `/get_latest_tag` | any | latest and previous tags of a repository |
 | POST | `/revert_tag` | deployer+ | force-move the default branch to a tag's commit |
 | POST | `/add_analytics` | deployer+ | record a hosting (`hostings`) and update `labs` |
-| GET | `/get_deployed_lab_list` | admin | Reports › Hosting history rows |
+| GET | `/get_deployed_lab_list` | admin | Reports › Hosting History rows |
 | GET | `/get_deployed_labs` | any | experiments with `deploy: true` in a lab's descriptor |
 
 ### `/api/admin` (admin)
@@ -497,14 +497,17 @@ The menu, in order:
 | Host New Lab | two steps: Lab repository, then Host the lab | deployer (step 1 needs admin) |
 | Rehost Lab | (one page) | deployer |
 | View Deploy Queue | (one page) | deployer |
-| Reports (group) | Onboarding History, Hosting history | admin |
+| Reports (group) | Onboarding History, Hosting History | admin |
 | Admin | Users | admin |
 | Help | the User Guide | everyone signed in |
 
 Groups stay open until the user closes them (`openGroups` in `NavBar.js`):
 selecting a closed group opens it and its first page; selecting an open group
-closes it. The group of the page shown always opens. The Dashboard filters
-stay in the menu while a Dashboard page is shown, even with the group closed.
+closes it. The group of the page shown always opens. Filters show in
+the menu, under their group, on the pages listed in `FILTER_PAGES`
+(`NavBar.js`): the Dashboard pages and both Reports pages; they stay there even
+with the group closed. Menu items don't shrink when the filters make the menu
+taller (`flex-shrink: 0`); the menu scrolls.
 Host New Lab and Rehost Lab have a View Deploy Queue button in the top bar;
 the queue page has the Deploy button.
 
@@ -523,7 +526,8 @@ the queue page has the Deploy button.
 | `utils/prepareDeploy.js` | `prepareDeployItem`: tags, experiment count, phase and workflows for a lab going into the queue (used by Host New Lab and Rehost Lab) |
 | `components/HostingInfoForm.js` | hosting request details when adding to the deploy queue |
 | `components/DeployTable.js` | deploy queue table |
-| `components/AnalyticsTable.js` | Reports › Hosting history |
+| `components/AnalyticsTable.js` | Reports › Hosting History, with its filters (`HostingFilters`) |
+| `components/filters/SideFilters.js` | shared parts of the filters in the left menu: `FilterPanel` (opens and closes, starts closed), `Section`, `Facet` (ticked boxes with counts), `TextSearch`, `DateRange`, `NumberRange`, `facetOptions` (counts with the other filters applied), and `InMenu` (draws the panel into the menu slot, or at the top of the page without one). Used by the Dashboard, Hosting History and Onboarding History |
 | `components/repos/CreateRepoPage.js` | `mode="experiment"`: Onboard Lab, with a "Waiting for GitHub Pages" table under the form (experiment repositories created but without Pages; a row leaves it once Pages is set up); `mode="lab"`: Host New Lab step 1; `mode="history"`: Reports › Onboarding History |
 | `components/repos/LabRepoForm.js` | the lab repository form |
 | `components/AddLab.js` | the old Add lab pop-up; no longer used (replaced by `NewHostPage.js`) |
