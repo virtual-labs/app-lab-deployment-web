@@ -195,12 +195,13 @@ const NavBar = ({ page, setPage, userInfo, viewExpInfo, filterSlotRef, publicVie
       ],
     },
     isAdmin && { key: "users", label: "Users", icon: <UsersIcon />, group: "Admin" },
-    // The User Guide, for everyone signed in.
-    !publicView && { key: "help", label: "Help", icon: <HelpIcon />, group: "Help" },
+    // Help: the User Guide when signed in; a short guide to the Dashboard
+    // pages when not.
+    { key: "help", label: "Help", icon: <HelpIcon />, group: "Help" },
   ]
     .filter(Boolean)
-    // Not signed in: only the Dashboard's two pages.
-    .filter((p) => !publicView || p.key === "dashboard-group");
+    // Not signed in: only the Dashboard's two pages and Help.
+    .filter((p) => !publicView || p.key === "dashboard-group" || p.key === "help");
 
   const [collapsed, setCollapsed] = React.useState(() => {
     try {
@@ -386,14 +387,10 @@ const NavBar = ({ page, setPage, userInfo, viewExpInfo, filterSlotRef, publicVie
                   >
                     <span className="vl-sidenav-icon">
                       {p.icon}
-                      {collapsed && p.count > 0 && (
-                        <span className="vl-sidenav-dot">{p.count}</span>
-                      )}
+                      {/* The count sits on the icon, so the full name fits. */}
+                      {p.count > 0 && <span className="vl-sidenav-dot">{p.count}</span>}
                     </span>
                     <span className="vl-sidenav-label">{p.label}</span>
-                    {!collapsed && p.count > 0 && (
-                      <span className="vl-sidenav-count">{p.count}</span>
-                    )}
                   </button>
                 </React.Fragment>
               );

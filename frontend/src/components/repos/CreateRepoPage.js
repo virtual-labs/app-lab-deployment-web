@@ -2,6 +2,7 @@ import React from "react";
 import axios from "axios";
 import { REPOS_API } from "../../utils/config_data";
 import LabRepoForm from "./LabRepoForm";
+import { copyText } from "../../utils/copyText";
 import { FilterPanel, Facet, TextSearch, DateRange, InMenu, facetOptions, toggleIn } from "../filters/SideFilters";
 
 // Admins only: creates repositories in the GitHub organization through the
@@ -570,34 +571,6 @@ function ExperimentForm({ status, options, onCreated }) {
         ? `All ${made} created.`
         : `${made} of ${toCreate.length} created. Rows that failed show why; check them again to retry.`,
     });
-  };
-
-  // Copies the draft. The copy must happen before the issue tab opens:
-  // the browser only lets a page copy while it has the focus, and the new
-  // tab takes it away.
-  const copyText = async (text) => {
-    // 1. The old way works straight away, inside the click.
-    try {
-      const area = document.createElement("textarea");
-      area.value = text;
-      area.setAttribute("readonly", "");
-      area.style.position = "fixed";
-      area.style.top = "-1000px";
-      document.body.appendChild(area);
-      area.select();
-      const ok = document.execCommand("copy");
-      document.body.removeChild(area);
-      if (ok) return true;
-    } catch (error) {
-      // fall through to the clipboard API
-    }
-    // 2. The clipboard API.
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch (error) {
-      return false;
-    }
   };
 
   const copyDraft = async (andOpen) => {

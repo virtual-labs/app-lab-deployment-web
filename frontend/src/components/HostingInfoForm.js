@@ -1,6 +1,7 @@
 import React from "react";
 import { useState } from "react";
-import { validateURL } from "../utils/config_data";
+import axios from "axios";
+import { validateURL, SEARCH_API } from "../utils/config_data";
 import { useDeployLabList } from "../utils/useLabList";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
@@ -10,7 +11,37 @@ const HostingInfoForm = ({ temLab, setModal }) => {
   const [name, setName] = useState("");
   const [date, setDate] = useState(new Date());
   const [remarks, setRemarks] = useState("");
+  // The GitHub handle to tag in the message after the deployment: read from
+  // the link (the comment's author, or the issue's), and can be changed.
+  const [handle, setHandle] = useState("");
+  const [handleEdited, setHandleEdited] = useState(false);
+  const [lookup, setLookup] = useState(null);
   const { deployLabList, setDeployLabList } = useDeployLabList();
+
+  React.useEffect(() => {
+    const link = url.trim();
+    if (!/^https:\/\/github\.com\/[^/]+\/[^/]+\/issues\/\d+/.test(link)) {
+      setLookup(null);
+      return undefined;
+    }
+    let stale = false;
+    setLookup({ busy: true });
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await axios.get(`${SEARCH_API}/hosting_request`, { params: { url: link } });
+        if (stale) return;
+        setLookup({ ok: true, text: `From the ${data.from === "comment" ? "comment" : "issue"} by @${data.handle}` });
+        if (!handleEdited) setHandle(data.handle);
+        setName((n) => n || data.name || "");
+      } catch (error) {
+        if (!stale) setLookup({ ok: false, text: error?.response?.data?.msg || "Couldn't read the link from GitHub." });
+      }
+    }, 500);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [url, handleEdited]);
 
   const validateForm = () => {
     const newErrors = {};
@@ -50,6 +81,7 @@ const HostingInfoForm = ({ temLab, setModal }) => {
         ...temLab,
         hostingURL: url,
         hostingRequester: name,
+        requesterHandle: handle.trim().replace(/^@/, ""),
         hostingRequestDate: date.toLocaleDateString("en-US", {
           month: "numeric",
           day: "numeric",
@@ -61,6 +93,8 @@ const HostingInfoForm = ({ temLab, setModal }) => {
 
       setUrl("");
       setName("");
+      setHandle("");
+      setHandleEdited(false);
       setDate(new Date());
       setModal(false);
       // Reset form fields
@@ -93,10 +127,34 @@ const HostingInfoForm = ({ temLab, setModal }) => {
               id="url"
               name="url"
               className="search-query w-input"
-              placeholder="Enter hosting request URL"
+              placeholder="Link to the issue, or to the comment on it"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
             />
+          </div>
+          <div className="flex flex-row">
+            <label className="flex items-center w-1/2">Requester GitHub handle</label>
+            <div className="flex flex-col w-full">
+              <input
+                type="text"
+                id="handle"
+                name="handle"
+                className="search-query w-input"
+                placeholder="Filled in from the link, e.g. octocat"
+                value={handle}
+                onChange={(e) => {
+                  setHandle(e.target.value);
+                  setHandleEdited(true);
+                }}
+                spellCheck="false"
+                autoComplete="off"
+              />
+              {lookup && (
+                <span className={`host-lookup ${lookup.ok === false ? "bad" : ""}`}>
+                  {lookup.busy ? "Reading the link…" : lookup.text}
+                </span>
+              )}
+            </div>
           </div>
           <div className="flex flex-row">
             <label className="flex items-center w-1/2">Requester Name</label>

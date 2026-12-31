@@ -17,6 +17,7 @@ const {
   getWorkflowList,
   getDashboard,
   updateReportedDate,
+  getHostingRequest,
 } = require("../controllers/lab");
 const { requireRole, requireAnyRole } = require("../middleware/require-role");
 
@@ -36,6 +37,8 @@ router.route("/status").post(deployer, statusLab);
 router.route("/add_analytics").post(deployer, addAnalytics);
 router.route("/create_tag").post(deployer, createTag);
 router.route("/get_latest_tag").get(getLatestTag);
+// Who to tag after a deployment, read from the hosting request link.
+router.route("/hosting_request").get(requireRole("deployer"), getHostingRequest);
 // Hosting history: a report for Admins only.
 router.route("/get_deployed_lab_list").get(requireRole("admin"), getDeployedLabList);
 router.route("/revert_tag").post(deployer, revertTag);

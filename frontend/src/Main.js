@@ -14,6 +14,7 @@ import { LabListProvider } from "./utils/useLabList";
 import { SearchListProvider } from "./utils/useSearchList";
 import HostNewLabPage from "./components/hosting/HostNewLabPage";
 import HelpPage from "./components/HelpPage";
+import DeployMessages from "./components/hosting/DeployMessages";
 import DeployTable from "./components/DeployTable";
 import { useDeployLabList } from "./utils/useLabList";
 import { USER_API } from "./utils/config_data";
@@ -183,7 +184,7 @@ function Main({ publicView = false }) {
             {shown === "report-repos" && <CreateRepoPage mode="history" filterSlot={filterSlot} />}
             {shown === "report-hosting" && <AnalyticsComponent filterSlot={filterSlot} />}
             {shown === "users" && <UsersPage />}
-            {shown === "help" && <HelpPage />}
+            {shown === "help" && <HelpPage publicView={publicView} />}
               </NavBar>
           </div>
         </DescriptorTemplateProvider>
@@ -222,7 +223,7 @@ const PAGE_ROLES = {
   "report-repos": "admin",
   "report-hosting": "admin",
   users: "admin",
-  help: "viewer",
+  help: null,
 };
 const RANK = { viewer: 1, reporter: 1, deployer: 2, admin: 3 };
 const canOpen = (page, role) => {
@@ -253,11 +254,12 @@ const DeployLabComponent = ({ onAddLabs }) => {
               .
             </>
           ) : (
-            `${deployLabList.length} lab${deployLabList.length > 1 ? "s" : ""} waiting. Choose each lab's workflow, then Deploy at the top right.`
+            `${deployLabList.length} lab${deployLabList.length > 1 ? "s" : ""} in the queue. Choose each lab's workflow, then Deploy at the top right. When a lab is done, its message for the hosting request appears here.`
           )}
         </p>
       </div>
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex flex-1 flex-col overflow-auto">
+        <DeployMessages labs={deployLabList} />
         <DeployTable data={deployLabList} />
       </div>
     </div>

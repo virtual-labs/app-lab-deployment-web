@@ -15,6 +15,9 @@ const toSearchResult = (row) => ({
   repoName: row.repo_name,
   descriptorLink: row.descriptor_url || "",
   index: Number(row.id),
+  // Hosted at least once before (decides the message after a deployment:
+  // "hosted" for a new lab, "rehosted" otherwise).
+  hostedBefore: Boolean(row.hosted_on || row.live_tag || row.first_hosted_on),
 });
 
 const searchLabs = async (term, db = { query }) => {

@@ -68,7 +68,7 @@ takes effect straight away.
 |---|:---:|:---:|:---:|:---:|:---:|
 | See Summary and Labs and Experiments | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Open a lab's experiment list | | ✓ | ✓ | ✓ | ✓ |
-| Read this guide (Help) | | ✓ | ✓ | ✓ | ✓ |
+| Help | short visitor guide | ✓ | ✓ | ✓ | ✓ |
 | Edit a lab's **Reported date** | | | ✓ | | ✓ |
 | Host New Lab, Rehost Lab, View Deploy Queue: add, deploy and revert labs; edit descriptors | | | | ✓ | ✓ |
 | Onboard Lab (experiment repositories) and Host New Lab step 1 (lab repository) | | | | | ✓ |
@@ -90,7 +90,8 @@ allows.
   how many labs are waiting.
 - **Reports** (Admins): **Onboarding History** and **Hosting History**
 - **Admin** section (Admins only): **Users**
-- **Help** (everyone signed in): opens this guide
+- **Help**: opens this guide. (Visitors who aren't signed in get a short
+  guide to the two Dashboard pages instead.)
 
 Dashboard and Reports are groups. Selecting a closed group opens
 it and its first page; it then stays open, whatever else you open, until you
@@ -341,9 +342,12 @@ beside it shows how many labs are waiting.
 1. From **Host New Lab** (**Add to deploy queue**) or **Rehost Lab**
    (**Add to deploy**), add the lab.
 2. Fill in the hosting request details:
-   - **Hosting Request URL**: the link to the request (for example the forum
-     issue)
-   - **Requester Name**
+   - **Hosting Request URL**: the link to the request: the forum issue, or a
+     comment on it (a link ending `#issuecomment-…`)
+   - **Requester GitHub handle**: filled in from the link: the person who
+     wrote the comment, or who opened the issue. Change it if someone else
+     should be tagged.
+   - **Requester Name** (filled in from their GitHub profile if empty)
    - **Request Date**
    - **Remarks** (optional)
 3. Choose **Add to deploy**. Repeat for each lab.
@@ -390,6 +394,27 @@ Only revert when you are sure.
 **Tip:** stay on the page until every lab shows Done or Failed. If a lab
 fails, open its repository's **Actions** tab on GitHub to see why, fix the
 problem, and deploy it again.
+
+### Step 4: tell the requester
+
+When a lab shows Done, **Messages for the hosting requests** appears at the
+top of the queue with a message for it, tagging the requester's GitHub
+handle:
+
+| The lab | Message |
+|---|---|
+| Never hosted before | `@handle The lab is hosted successfully.` then `URL: <the lab's address>` and `Please check and approve.` |
+| Hosted before | `@handle The lab is rehosted successfully.` |
+| Reverted (Revert to Previous ticked) | `@handle The lab is reverted to the previous version.` |
+
+"Hosted before" comes from the tool's own hosting records, so it doesn't
+matter whether you added the lab from Host New Lab or Rehost Lab.
+
+You can edit the message. **Copy and open the issue** copies it and opens the
+hosting request link (the comment, if you gave a comment link); paste it in
+the comment box, check it, and post it. The tool never posts it for you.
+Failed labs get no message. The messages stay until you leave or reload the
+page, or remove the lab from the queue.
 
 ## 11. Reports (Admins)
 

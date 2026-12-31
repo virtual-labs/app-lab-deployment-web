@@ -1,11 +1,12 @@
 import React from "react";
 import { Marked } from "marked";
 
-// Help: the User Guide (docs/user-guide.md), copied into public/help/ at
-// build time and shown here. The guide is our own file from the repository,
-// so its HTML is shown as is.
+// Help: the User Guide (docs/user-guide.md) for signed-in users, or the short
+// visitor guide (docs/visitor-guide.md) in the public view, which covers only
+// what can be seen there. Both are copied into public/help/ at build time.
+// They are our own files from the repository, so their HTML is shown as is.
 
-const GUIDE_URL = `${process.env.PUBLIC_URL || ""}/help/user-guide.md`;
+const guideUrl = (name) => `${process.env.PUBLIC_URL || ""}/help/${name}`;
 const DOCS_URL = "https://github.com/virtual-labs/app-lab-deployment-web/blob/main/docs/";
 
 // Heading ids as GitHub makes them, so the guide's contents links work here.
@@ -34,13 +35,14 @@ const marked = new Marked({
   },
 });
 
-function HelpPage() {
+function HelpPage({ publicView = false }) {
+  const name = publicView ? "visitor-guide.md" : "user-guide.md";
   const [html, setHtml] = React.useState("");
   const [error, setError] = React.useState("");
   const scroller = React.useRef(null);
 
   React.useEffect(() => {
-    fetch(GUIDE_URL)
+    fetch(guideUrl(name))
       .then((r) => {
         if (!r.ok || !(r.headers.get("content-type") || "").match(/markdown|text\/plain|octet-stream/)) {
           throw new Error("missing");
@@ -48,8 +50,8 @@ function HelpPage() {
         return r.text();
       })
       .then((md) => setHtml(marked.parse(md)))
-      .catch(() => setError("The User Guide couldn't be loaded. It is also in docs/user-guide.md in the repository."));
-  }, []);
+      .catch(() => setError(`The guide couldn't be loaded. It is also in docs/${name} in the repository.`));
+  }, [name]);
 
   // Contents links scroll this page instead of changing the address.
   const onClick = (e) => {

@@ -642,7 +642,59 @@ const getWorkflowList = async (req, res) => {
   return res.status(StatusCodes.OK).json({ workflows });
 };
 
+// A hosting request link: an issue, or a comment on one
+// (…/issues/12#issuecomment-345), in the GitHub organization.
+const parseHostingRequestUrl = (url, owner) => {
+  const m = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/issues\/(\d+)\/?(?:#issuecomment-(\d+))?$/.exec(
+    String(url || "").trim()
+  );
+  if (!m) return null;
+  if (owner && m[1].toLowerCase() !== owner.toLowerCase()) return null;
+  return { owner: m[1], repo: m[2], number: Number(m[3]), commentId: m[4] ? Number(m[4]) : null };
+};
+
+// Who to tag in the message after a deployment: the author of the comment in
+// the link, or else of the issue. Read with the signed-in user's GitHub access.
+const getHostingRequest = async (req, res) => {
+  const { url, access_token } = req.query;
+  const parsed = parseHostingRequestUrl(url, process.env.GITHUB_OWNER);
+  if (!parsed) {
+    throw new BadRequestError(
+      `Use a link to an issue in the ${process.env.GITHUB_OWNER || "virtual-labs"} organization, or to a comment on one.`
+    );
+  }
+  const octokit = new Octokit({ auth: access_token });
+  const { owner, repo, number, commentId } = parsed;
+  let user;
+  let from;
+  try {
+    if (commentId) {
+      const { data } = await octokit.issues.getComment({ owner, repo, comment_id: commentId });
+      user = data.user;
+      from = "comment";
+    } else {
+      const { data } = await octokit.issues.get({ owner, repo, issue_number: number });
+      user = data.user;
+      from = "issue";
+    }
+  } catch (err) {
+    throw new BadRequestError(
+      err.status === 404 ? "That issue or comment was not found." : "Couldn't read that issue or comment from GitHub."
+    );
+  }
+  let name = "";
+  try {
+    const { data } = await octokit.users.getByUsername({ username: user.login });
+    name = data.name || "";
+  } catch (err) {
+    // The name only fills Requester Name when it is empty; go on without it.
+  }
+  return res.status(StatusCodes.OK).json({ handle: user.login, name, from });
+};
+
 module.exports = {
+  getHostingRequest,
+  parseHostingRequestUrl,
   getLabs,
   getDashboard,
   updateReportedDate,

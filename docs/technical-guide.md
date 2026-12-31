@@ -282,6 +282,7 @@ HTTP status.
 | GET | `/get_latest_tag` | any | latest and previous tags of a repository |
 | POST | `/revert_tag` | deployer+ | force-move the default branch to a tag's commit |
 | POST | `/add_analytics` | deployer+ | record a hosting (`hostings`) and update `labs` |
+| GET | `/hosting_request?url=` | deployer+ | the GitHub handle to tag after a deployment: the author of the comment in the link (`…/issues/N#issuecomment-M`), or of the issue; only links in the organization; read with the user's token |
 | GET | `/get_deployed_lab_list` | admin | Reports › Hosting History rows |
 | GET | `/get_deployed_labs` | any | experiments with `deploy: true` in a lab's descriptor |
 
@@ -344,6 +345,12 @@ sequenceDiagram
   it from the repository's `dev` branch on GitHub.
 - **Next tag:** the latest tag's patch number plus one (`v1.0.3` → `v1.0.4`);
   `v1.0.0` for a lab with no tags.
+- **After success**, the queue shows a message for the hosting request
+  (`DeployMessages.js`). `hostedBefore` comes from the lab search result
+  (`toSearchResult` in `db/labs.js`: the lab has a hosting date, live tag or
+  first hosted date), so a lab never hosted gets "hosted successfully" with its
+  URL, and others "rehosted"; a revert gets "reverted to the previous version".
+  The app never posts it.
 - **Recording a hosting** (`add_analytics`):
   - adds a `hostings` row
   - updates the lab's live and previous tags and hosting fields
@@ -499,7 +506,7 @@ The menu, in order:
 | View Deploy Queue | (one page) | deployer |
 | Reports (group) | Onboarding History, Hosting History | admin |
 | Admin | Users | admin |
-| Help | the User Guide | everyone signed in |
+| Help | the User Guide; visitors not signed in get the visitor guide | everyone |
 
 Groups stay open until the user closes them (`openGroups` in `NavBar.js`):
 selecting a closed group opens it and its first page; selecting an open group
@@ -524,7 +531,9 @@ the queue page has the Deploy button.
 | `components/hosting/NewHostPage.js` | Host New Lab, step 2: read the descriptor, add the lab, add it to the deploy queue |
 | `components/search-box-component/*`, `SearchBox.js`, `ResultViewBox.js` | Rehost Lab: search and the descriptor editor |
 | `utils/prepareDeploy.js` | `prepareDeployItem`: tags, experiment count, phase and workflows for a lab going into the queue (used by Host New Lab and Rehost Lab) |
-| `components/HostingInfoForm.js` | hosting request details when adding to the deploy queue |
+| `components/HostingInfoForm.js` | hosting request details when adding to the deploy queue, including the requester's GitHub handle, read from the link (`/hosting_request`) |
+| `components/hosting/DeployMessages.js` | View Deploy Queue: for each lab whose deployment is done, the message for its hosting request (`deployMessage`: hosted with URL / rehosted / reverted, by `hostedBefore` and `revert`), with Copy and open the issue |
+| `utils/copyText.js` | `copyText` and `copyAndOpen` (copy inside the click, then open the link), used by the deploy messages and the Onboard Lab draft comment |
 | `components/DeployTable.js` | deploy queue table |
 | `components/AnalyticsTable.js` | Reports › Hosting History, with its filters (`HostingFilters`) |
 | `components/filters/SideFilters.js` | shared parts of the filters in the left menu: `FilterPanel` (opens and closes, starts closed), `Section`, `Facet` (ticked boxes with counts), `TextSearch`, `DateRange`, `NumberRange`, `facetOptions` (counts with the other filters applied), and `InMenu` (draws the panel into the menu slot, or at the top of the page without one). Used by the Dashboard, Hosting History and Onboarding History |
@@ -532,7 +541,7 @@ the queue page has the Deploy button.
 | `components/repos/LabRepoForm.js` | the lab repository form |
 | `components/AddLab.js` | the old Add lab pop-up; no longer used (replaced by `NewHostPage.js`) |
 | `components/UsersPage.js` | Users |
-| `components/HelpPage.js` | Help: shows the User Guide. `scripts/copy-help.js` copies `docs/user-guide.md` to `public/help/` before `npm start` and `npm run build` (the copy is git-ignored); the page renders it with `marked`, with GitHub-style heading ids so the contents links work, and links to other docs open on GitHub |
+| `components/HelpPage.js` | Help: shows `docs/user-guide.md` to signed-in users and `docs/visitor-guide.md` (only Summary, Labs and Experiments and the filters) in the public view. `scripts/copy-help.js` copies both to `public/help/` before `npm start` and `npm run build` (the copies are git-ignored); the page renders it with `marked`, with GitHub-style heading ids so the contents links work, and links to other docs open on GitHub |
 | `utils/config_data.js` | API base paths (`SEARCH_API`, `ADMIN_API`, `REPOS_API`), schema and workflow config loaders, table styles |
 | `utils/useCurrentUser.js` | signed-in user and role helpers |
 | `utils/useLabList.js`, `useSearchList.js` | deploy queue and search state |
@@ -690,8 +699,9 @@ database, never the live one.
 
 ## 17. Common changes: how to
 
-**Change the User Guide:** edit `docs/user-guide.md`; the Help page shows it
-after the next build.
+**Change the help:** edit `docs/user-guide.md` (signed in) or
+`docs/visitor-guide.md` (public view; keep it to what visitors can see and
+do); the Help page shows them after the next build.
 
 **Add a page:**
 

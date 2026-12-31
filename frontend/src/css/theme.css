@@ -2585,3 +2585,69 @@ table.min-w-full td {
 .facets.side .side-field select:focus {
   outline: 1px solid rgba(255, 255, 255, 0.5);
 }
+
+/* Hosting request form: where the GitHub handle came from */
+.host-lookup {
+  margin-top: 2px;
+  color: var(--vl-muted);
+  font-size: 12px;
+}
+
+.host-lookup.bad {
+  color: #b42318;
+}
+
+/* View Deploy Queue: messages for the hosting requests */
+.deploy-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--vl-border);
+  border-radius: 8px;
+  background-color: var(--vl-page);
+}
+
+.deploy-msg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.deploy-msg-lab {
+  color: var(--vl-navy);
+  font-weight: 700;
+}
+
+.deploy-msg-kind {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background-color: var(--vl-saffron-lite);
+  border: 1px solid var(--vl-saffron-border);
+  color: #8a5300;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.deploy-msg-text {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--vl-sec-border);
+  border-radius: 6px;
+  background-color: var(--vl-surface);
+  color: var(--vl-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.deploy-msg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}

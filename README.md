@@ -40,7 +40,8 @@ The Virtual Labs Workflow tool is designed for hosting engineers responsible for
 
 | DOCUMENT | DESCRIPTION |
 | --- | --- |
-| [User Guide](./docs/user-guide.md) | How to use the app: sign-in, roles, Dashboard, Lab Search, deploying labs, Hosting Info, Create Repo and Users. |
+| [User Guide](./docs/user-guide.md) | How to use the app: sign-in, roles, Dashboard, Onboard Lab, Host New Lab, Rehost Lab, View Deploy Queue, Reports and Users. Shown in the app under Help. |
+| [Visitor guide](./docs/visitor-guide.md) | The short help shown to visitors who are not signed in: the Summary and Labs and Experiments pages and their filters. |
 | [Technical Guide](./docs/technical-guide.md) | For developers: architecture, code layout, database, API, GitHub integrations, configuration, local setup, tests and deployment. |
 | [Deployment](./docs/deployment.md) | First-time setup of Vercel, Supabase, the GitHub OAuth App and the GitHub App. |
 | [User Documentation (earlier version)](./docs/user_doc.md) | The original user documentation, from when data was kept in Google Sheets. |
